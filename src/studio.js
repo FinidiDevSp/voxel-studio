@@ -134,20 +134,61 @@ export function mountStudio() {
   }
 
   function getReelConfig() {
-    const t = state.reelTime % 15.0;
-    if (t < 3.4) {
-      return { shot: 'oct-open', layout: 'oct', mode: 'gallery', swayAmp: 0.12 };
+    const t = state.reelTime % 19.5;
+    if (t < 2.2) {
+      return { shot: 'quadA-hook', layout: 'quad', mode: 'quadA', swayAmp: 0.08, caption: null };
     }
-    if (t < 6.4) {
-      return { shot: 'hero-sagrada', layout: 'single', mode: 'hero', sceneId: 'sagrada-familia', styleId: 'hora-dorada', weather: 'clear', swayAmp: 0.25 };
+    if (t < 4.4) {
+      return { shot: 'quadB-hook', layout: 'quad', mode: 'quadB', swayAmp: 0.08, caption: null };
     }
-    if (t < 9.4) {
-      return { shot: 'styles-patio', layout: 'quad', mode: 'styles', sceneId: 'patio-andaluz', weather: 'clear', swayAmp: 0.20 };
+    if (t < 10.4) {
+      // Giro pausado y cinematográfico (6,0 s con ease-in-out suave sobre ~215°)
+      const u = (t - 4.4) / 6.0;
+      const eased = u * u * (3 - 2 * u);
+      return {
+        shot: 'hero-patio-360',
+        layout: 'single',
+        mode: 'hero',
+        sceneId: 'patio-andaluz',
+        styleId: 'sol-agosto',
+        weather: 'clear',
+        forcedYaw: eased * (Math.PI * 1.2),
+        caption: 'REAL-TIME 3D  ·  0 WEBGL  ·  0 SPRITES',
+      };
     }
-    if (t < 12.2) {
-      return { shot: 'hero-clasico', layout: 'single', mode: 'hero', sceneId: 'clasico', styleId: 'noche-verbena', weather: 'clear', swayAmp: 0.22 };
+    if (t < 13.8) {
+      const sway = Math.sin((t - 10.4) * 0.85) * 0.24;
+      return {
+        shot: 'styles-sagrada',
+        layout: 'quad',
+        mode: 'styles',
+        sceneId: 'sagrada-familia',
+        weather: 'clear',
+        forcedYaw: sway,
+        caption: '4 LIVE LIGHTING ENGINES',
+      };
     }
-    return { shot: 'oct-close', layout: 'oct', mode: 'gallery', swayAmp: 0.14 };
+    if (t < 16.5) {
+      const sway = (t - 13.8) * 0.18 - 0.24;
+      return {
+        shot: 'hero-clasico-gol',
+        layout: 'single',
+        mode: 'hero',
+        sceneId: 'clasico',
+        styleId: 'noche-verbena',
+        weather: 'clear',
+        forcedYaw: sway,
+        caption: 'DYNAMIC 3D LIGHTS & PARTICLES',
+      };
+    }
+    return {
+      shot: 'oct-finale',
+      layout: 'oct',
+      mode: 'gallery',
+      swayAmp: 0.10,
+      caption: null,
+      endCard: t >= 17.7,
+    };
   }
 
   function getSlotConfig(i) {
@@ -160,6 +201,11 @@ export function mountStudio() {
       if (r.mode === 'styles') {
         const stId = STYLE_ORDER[i];
         return { sceneId: r.sceneId, styleId: stId, weather: r.weather, label: STYLES[stId].name };
+      }
+      if (r.mode === 'quadA' || r.mode === 'quadB') {
+        const offset = r.mode === 'quadB' ? 4 : 0;
+        const sc = SCENE_LIST[offset + i];
+        return { sceneId: sc.meta.id, styleId: sc.meta.defaultStyle, weather: sc.meta.defaultWeather, label: sc.meta.title };
       }
       const sc = SCENE_LIST[i];
       return { sceneId: sc.meta.id, styleId: sc.meta.defaultStyle, weather: sc.meta.defaultWeather, label: sc.meta.title };
@@ -215,10 +261,20 @@ export function mountStudio() {
       want = r.layout;
       if (r.shot !== state.reelShot) {
         state.reelShot = r.shot;
-        if (r.shot === 'hero-sagrada') instances['sagrada-familia'].trigger();
-        if (r.shot === 'styles-patio') instances['patio-andaluz'].trigger();
-        if (r.shot === 'hero-clasico') instances['clasico'].trigger();
-        if (r.shot === 'oct-close') {
+        if (r.shot === 'quadA-hook') {
+          instances['plaza-toros'].trigger();
+          instances['chiringuito'].trigger();
+          instances['sagrada-familia'].trigger();
+        }
+        if (r.shot === 'quadB-hook') {
+          instances['verbena'].trigger();
+          instances['semana-santa'].trigger();
+          instances['reyes-magos'].trigger();
+        }
+        if (r.shot === 'hero-patio-360') instances['patio-andaluz'].trigger();
+        if (r.shot === 'styles-sagrada') instances['sagrada-familia'].trigger();
+        if (r.shot === 'hero-clasico-gol') instances['clasico'].trigger();
+        if (r.shot === 'oct-finale') {
           instances['verbena'].trigger();
           instances['reyes-magos'].trigger();
           instances['clasico'].trigger();
@@ -246,7 +302,7 @@ export function mountStudio() {
     const sway = state.orbit
       ? state.time * 0.42
       : reelCfg
-        ? Math.sin(state.time * 0.85) * reelCfg.swayAmp
+        ? (reelCfg.forcedYaw !== undefined ? reelCfg.forcedYaw : Math.sin(state.time * 0.85) * reelCfg.swayAmp)
         : (state.demo ? Math.sin(state.time * 0.55) * 0.09 : 0);
 
     for (const slot of slots) {
@@ -308,6 +364,45 @@ export function mountStudio() {
       }
     }
 
+    if (state.view === 'reel') {
+      const r = getReelConfig();
+      if (r.caption) {
+        compCtx.save();
+        compCtx.font = '700 30px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+        const tw = compCtx.measureText(r.caption).width;
+        const padX = 28, boxW = tw + padX * 2, boxH = 54;
+        const bx = (1920 - boxW) * 0.5, by = 34;
+        compCtx.fillStyle = 'rgba(11, 14, 25, 0.84)';
+        compCtx.fillRect(bx, by, boxW, boxH);
+        compCtx.strokeStyle = '#e8be58';
+        compCtx.lineWidth = 3;
+        compCtx.strokeRect(bx, by, boxW, boxH);
+        compCtx.fillStyle = '#fff6ce';
+        compCtx.textAlign = 'center';
+        compCtx.textBaseline = 'middle';
+        compCtx.fillText(r.caption, 960, by + boxH * 0.5 + 1);
+        compCtx.restore();
+      }
+      if (r.endCard) {
+        compCtx.save();
+        compCtx.fillStyle = 'rgba(11, 14, 25, 0.88)';
+        const bw = 980, bh = 210, bx = (1920 - bw) * 0.5, by = (1080 - bh) * 0.5;
+        compCtx.fillRect(bx, by, bw, bh);
+        compCtx.strokeStyle = '#e8be58';
+        compCtx.lineWidth = 4;
+        compCtx.strokeRect(bx, by, bw, bh);
+        compCtx.textAlign = 'center';
+        compCtx.textBaseline = 'middle';
+        compCtx.fillStyle = '#fff6ce';
+        compCtx.font = '700 54px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+        compCtx.fillText('VOXEL STUDIO · SPAIN EDITION', 960, by + 76);
+        compCtx.fillStyle = '#9cc4ff';
+        compCtx.font = '600 30px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+        compCtx.fillText('0 WEBGL  ·  0 SPRITES  ·  100% VANILLA JS  ·  MIT', 960, by + 144);
+        compCtx.restore();
+      }
+    }
+
     if (recording) {
       const sec = Math.floor((performance.now() - recStartMs) / 1000);
       const recBtn = document.getElementById('btn-rec');
@@ -345,7 +440,7 @@ export function mountStudio() {
       ? 'video/webm;codecs=vp9'
       : 'video/webm';
     recChunks = [];
-    recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12_000_000 });
+    recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 18_000_000 });
     recorder.ondataavailable = e => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
     recorder.onstop = () => {
       const blob = new Blob(recChunks, { type: mime });
@@ -363,6 +458,22 @@ export function mountStudio() {
       recBtn.classList.add('recording');
     }
     recorder.start(250);
+  }
+
+  // Modo grabación automática por URL: ?view=reel&autorecord=15.5
+  const autoRecSec = parseFloat(params.get('autorecord') || '0');
+  if (autoRecSec > 0) {
+    state.reelTime = 0;
+    state.reelShot = '';
+    setTimeout(() => {
+      state.reelTime = 0;
+      state.reelShot = '';
+      toggleRecord();
+      setTimeout(() => {
+        if (recording) toggleRecord();
+        document.title = 'RECORD_DONE';
+      }, autoRecSec * 1000);
+    }, 350);
   }
 
   function step(dt, skipRender = false) {
