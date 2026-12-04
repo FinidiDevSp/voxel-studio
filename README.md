@@ -18,9 +18,11 @@
 
 <br>
 
-![Voxel Studio — 8 Dioramas de España en tiempo real](assets/banner-espana-8.png)
+![Voxel Studio — Dioramas 1–4: Plaza de Toros, Patio Andaluz, Chiringuito y Sagrada Familia](assets/dioramas-1-4.png)
 
-*Los 8 dioramas renderizándose a la vez por software sobre `<canvas>` sin una sola imagen externa.*
+![Voxel Studio — Dioramas 5–8: Verbena, Semana Santa, Reyes Magos y El Clásico](assets/dioramas-5-8.png)
+
+*Capturas nativas 1920×1080 exportadas directamente desde el motor (`📷`) sin una sola imagen externa.*
 
 </div>
 

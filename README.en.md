@@ -18,9 +18,11 @@
 
 <br>
 
-![Voxel Studio — 8 Live Spanish Dioramas](assets/banner-espana-8.png)
+![Voxel Studio — Dioramas 1–4: Plaza de Toros, Patio Andaluz, Chiringuito & Sagrada Familia](assets/dioramas-1-4.png)
 
-*All 8 interactive dioramas software-rendered simultaneously onto `<canvas>` with zero external image assets.*
+![Voxel Studio — Dioramas 5–8: Verbena, Semana Santa, Reyes Magos & El Clásico](assets/dioramas-5-8.png)
+
+*Native 1920×1080 nearest-neighbor captures exported straight from the engine (`📷`) with zero external image assets.*
 
 </div>
 
