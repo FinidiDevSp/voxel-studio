@@ -51,9 +51,14 @@ export function createScene() {
       return { color: rc.shadeColor(base, 0, 0, 1, ix, iy, grain), tag: TAG_GROUND };
     }, [184, 152, 118]);
 
-    // 2. Paredes blancas encaladas con zócalo de azulejo azul/amarillo y auto-cutaway
-    const showNorth = rc.viewY > -0.05;
-    const showWest = rc.viewX > -0.05;
+    // 2. Paredes blancas encaladas en los 4 lados del patio:
+    // Las 2 paredes traseras respecto a la cámara se levantan completas (con macetas, teja y farolillos)
+    // y las 2 frontales hacen un cutaway elegante a media altura (zócalo de azulejos), así el patio NUNCA desaparece al girar 360°!
+    const northBack = rc.viewY >= 0;
+    const southBack = rc.viewY < 0;
+    const westBack = rc.viewX >= 0;
+    const eastBack = rc.viewX < 0;
+
     const wallShader = (face, u, v, wx, wy, wz, ix, iy, nx, ny, nz) => {
       // Zócalo inferior de azulejos andaluces
       if (face !== 'top' && wz < 1.35) {
@@ -62,17 +67,14 @@ export function createScene() {
         const tileCol = ((ax + az) & 1) === 0 ? [48, 102, 176] : ((ax % 3 === 0) ? [238, 198, 66] : [238, 240, 244]);
         return rc.shadeColor(tileCol, nx, ny, nz, ix, iy, 0);
       }
-      // Teja árabe en el remate superior
       if (face === 'top') return rc.shadeColor([192, 102, 66], nx, ny, nz, ix, iy, 0);
-      // Cal blanca con textura sutil
       return rc.shadeColor([244, 240, 232], nx, ny, nz, ix, iy, (valueNoise(wx * 2.2, wz * 2.2) - 0.5) * 0.08);
     };
 
-    if (showNorth) {
+    // Pared NORTE (y = -5.6..-5.0)
+    if (northBack) {
       rc.drawBox(-5.6, -5.6, 0, 5.6, -5.0, 4.9, [244, 240, 232], { faceShader: wallShader });
-      // Tejadillo de teja árabe
       rc.drawSlopedRoof(-5.7, -5.7, 5.7, -4.55, 5.35, 4.78, [196, 98, 62], { stripes: 18, altColor: [174, 82, 50] });
-      // Balcón de forja oscuro arriba
       rc.drawBox(-1.4, -5.0, 2.75, 1.4, -4.25, 2.95, [42, 46, 54]);
       rc.drawBox(-0.95, -5.12, 2.95, 0.95, -4.88, 4.45, [54, 96, 134], {
         faceShader: (face, u, v, wx, wy, wz, ix, iy, nx, ny, nz) => {
@@ -82,28 +84,57 @@ export function createScene() {
           return rc.shadeColor([42, 74, 102], nx, ny, nz, ix, iy, 0);
         },
       });
-      // Macetas azules colgadas en la pared norte (¡icono cordobés!)
       for (const mx of [-4.2, -3.1, -2.1, 2.1, 3.2, 4.3]) {
         for (const mz of [1.8, 3.1]) {
           drawPottedPlant(rc, mx, -4.65, mz, time + mx, [46, 102, 184], [58, 134, 70], [224, 48, 66]);
         }
       }
-      // Farolillos de forja
       for (const fx of [-2.6, 2.6]) {
         rc.drawSphere(fx, -4.65, 3.85, 0.16, [255, 216, 124], { emissive: true, glow: 1.15 });
         rc.addLight(fx, -4.2, 3.6, 4.8, [255, 204, 112], 0.95);
       }
+    } else {
+      // Murete bajo de azulejos en cutaway
+      rc.drawBox(-5.6, -5.6, 0, 5.6, -5.0, 0.72, [244, 240, 232], { faceShader: wallShader });
     }
 
-    if (showWest) {
+    // Pared SUR (y = 5.0..5.6)
+    if (southBack) {
+      rc.drawBox(-5.6, 5.0, 0, 5.6, 5.6, 4.9, [244, 240, 232], { faceShader: wallShader });
+      rc.drawSlopedRoof(-5.7, 4.55, 5.7, 5.7, 4.78, 5.35, [196, 98, 62], { stripes: 18, altColor: [174, 82, 50] });
+      // Arco/puerta tradicional y macetas azules colgadas
+      rc.drawBox(-1.1, 4.88, 0, 1.1, 5.12, 3.1, [118, 76, 48], { texture: 'wood', planks: 5 });
+      for (const mx of [-4.1, -2.7, 2.7, 4.1]) {
+        for (const mz of [1.8, 3.1]) {
+          drawPottedPlant(rc, mx, 4.65, mz, time + mx, [46, 102, 184], [58, 134, 70], [224, 48, 66]);
+        }
+      }
+      for (const fx of [-2.0, 2.0]) {
+        rc.drawSphere(fx, 4.65, 3.85, 0.16, [255, 216, 124], { emissive: true, glow: 1.15 });
+        rc.addLight(fx, 4.2, 3.6, 4.8, [255, 204, 112], 0.95);
+      }
+    }
+
+    // Pared OESTE (x = -5.6..-5.0)
+    if (westBack) {
       rc.drawBox(-5.6, -5.6, 0, -5.0, 5.6, 4.9, [244, 240, 232], { faceShader: wallShader });
-      // Macetas colgadas en pared oeste
       for (const my of [-3.4, -1.8, -0.2, 1.4, 3.0]) {
         drawPottedPlant(rc, -4.65, my, 2.35, time + my, [46, 102, 184], [58, 134, 70], [232, 54, 88]);
       }
-      // Pozo / arco decorativo en esquina
       rc.drawSphere(-4.65, 0.6, 3.85, 0.16, [255, 216, 124], { emissive: true, glow: 1.15 });
       rc.addLight(-4.2, 0.6, 3.6, 4.6, [255, 204, 112], 0.9);
+    } else {
+      rc.drawBox(-5.6, -5.6, 0, -5.0, 5.6, 0.72, [244, 240, 232], { faceShader: wallShader });
+    }
+
+    // Pared ESTE (x = 5.0..5.6)
+    if (eastBack) {
+      rc.drawBox(5.0, -5.6, 0, 5.6, 5.6, 4.9, [244, 240, 232], { faceShader: wallShader });
+      for (const my of [-3.2, -1.6, 0.0, 1.6, 3.2]) {
+        drawPottedPlant(rc, 4.65, my, 2.35, time + my, [46, 102, 184], [58, 134, 70], [236, 62, 92]);
+      }
+      rc.drawSphere(4.65, -0.6, 3.85, 0.16, [255, 216, 124], { emissive: true, glow: 1.15 });
+      rc.addLight(4.2, -0.6, 3.6, 4.6, [255, 204, 112], 0.9);
     }
 
     // 3. FUENTE CENTRAL OCTOGONAL CON AGUA ANIMADA Y CHORRO!

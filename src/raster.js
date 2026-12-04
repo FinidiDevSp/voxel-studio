@@ -212,10 +212,9 @@ export class VoxelCanvas {
       const by = (y & 3) << 2;
       for (let x = 0; x < w; x++) {
         const d = (BAYER4[by | (x & 3)] - 0.5) * 10;
-        // Cuantiza ligeramente en escalones de 8 para tacto pixel art editorial
-        const qr = ((rr + d) & 0xf8);
-        const qg = ((gg + d) & 0xf8);
-        const qb = ((bb + d) & 0xf8);
+        const qr = (clamp(rr + d, 0, 255) | 0) & 0xf8;
+        const qg = (clamp(gg + d, 0, 255) | 0) & 0xf8;
+        const qb = (clamp(bb + d, 0, 255) | 0) & 0xf8;
         pix[rowOff + x] = packRGB(qr, qg, qb);
       }
     }
@@ -791,18 +790,33 @@ export class VoxelCanvas {
         texture: 'noise',
         tag: TAG_SOLID,
       });
-      if (this.plaqueTitle) {
-        this.drawBasePlaque(this.plaqueTitle, halfX, halfY, effSkirt);
-      }
     }
   }
 
   /**
-   * Placa de latón grabada en 3D sobre la peana (TAG_PLAQUE: inmune a bloom y outlines).
+   * Dibuja la placa de museo SIEMPRE DE FRENTE (horizontal, alineada al píxel, cero distorsión
+   * al girar 360°), anclada exactamente al vértice frontal inferior de la peana del diorama.
    */
-  drawBasePlaque(title, halfX, halfY, skirtDepth) {
-    const clean = normalizePlaqueText(title);
+  drawFrontPlaque() {
+    if (!this.plaqueTitle || !this._lastIsland) return;
+    const clean = normalizePlaqueText(this.plaqueTitle);
     if (!clean) return;
+
+    const { halfX, halfY, skirtDepth } = this._lastIsland;
+    // Encuentra la esquina más baja en pantalla del borde inferior de la peana (anclaje frontal exacto)
+    const corners = [
+      this.project(-halfX, -halfY, -skirtDepth),
+      this.project(halfX, -halfY, -skirtDepth),
+      this.project(halfX, halfY, -skirtDepth),
+      this.project(-halfX, halfY, -skirtDepth),
+    ];
+    let anchor = corners[0];
+    for (let i = 1; i < 4; i++) {
+      if (corners[i].sy > anchor.sy) anchor = corners[i];
+    }
+
+    // Escala entera nítida (1× en celdas 4×2 de 240px, 2× en 2×2 / Hero de 480–640px)
+    const px = this.w >= 440 ? 2 : 1;
 
     const glyphs = [];
     let textW = 0;
@@ -814,110 +828,101 @@ export class VoxelCanvas {
       textW += gw + (i < clean.length - 1 ? 1 : 0);
     }
 
-    const padX = 3;
-    const padY = 2;
-    const texW = textW + padX * 2;
-    const texH = 5 + padY * 2;
+    const padX = 5;
+    const padY = 3;
+    const boxW = (textW + padX * 2) * px;
+    const boxH = (5 + padY * 2) * px;
 
-    const textMask = new Uint8Array(texW * texH);
+    // Posiciona la placa centrada en el frente inferior de la peana, siempre dentro del lienzo
+    const left = clamp(Math.round(this.cx - boxW * 0.5), 4, this.w - boxW - 4);
+    const top = clamp(Math.round(anchor.sy - boxH * 0.58), 4, this.h - boxH - 4);
+
+    const { w, h, pix, tag } = this;
+    const isNight = this.theme.nightFactor > 0.45;
+    const cBg = isNight ? packRGB(20, 18, 30) : packRGB(34, 28, 24);
+    const cBgInner = isNight ? packRGB(28, 25, 42) : packRGB(44, 37, 32);
+    const cBorder = packRGB(232, 190, 88);
+    const cBorderDark = packRGB(146, 110, 44);
+    const cRivet = packRGB(198, 156, 68);
+    const cText = packRGB(255, 246, 206);
+    const cTextSh = packRGB(14, 12, 18);
+
+    const put = (x, y, col) => {
+      if (x >= 0 && y >= 0 && x < w && y < h) {
+        const idx = y * w + x;
+        pix[idx] = col;
+        tag[idx] = TAG_PLAQUE;
+      }
+    };
+
+    // Sombra proyectada limpia de 1×px bajo la placa para separarla del fondo/peana
+    for (let dy = 0; dy < boxH; dy++) {
+      for (let dx = 0; dx < boxW; dx++) {
+        const sx = left + dx + px;
+        const sy = top + dy + px;
+        if (sx >= 0 && sy >= 0 && sx < w && sy < h) {
+          const idx = sy * w + sx;
+          const cur = pix[idx];
+          pix[idx] = packRGB((cur & 255) * 0.45, ((cur >> 8) & 255) * 0.45, ((cur >> 16) & 255) * 0.52);
+        }
+      }
+    }
+
+    // Cuerpo de la placa con bisel dorado exterior y remaches en las esquinas
+    for (let gy = 0; gy < 5 + padY * 2; gy++) {
+      for (let gx = 0; gx < textW + padX * 2; gx++) {
+        const lastX = textW + padX * 2 - 1;
+        const lastY = 5 + padY * 2 - 1;
+        let col = (gy === 1 || gy === lastY - 1) ? cBg : cBgInner;
+        if (gx === 0 || gy === 0) col = cBorder;
+        else if (gx === lastX || gy === lastY) col = cBorderDark;
+        else if ((gx === 2 || gx === lastX - 2) && gy === Math.floor(lastY / 2)) col = cRivet;
+
+        for (let py = 0; py < px; py++) {
+          for (let pxOff = 0; pxOff < px; pxOff++) {
+            put(left + gx * px + pxOff, top + gy * px + py, col);
+          }
+        }
+      }
+    }
+
+    // Dibuja el texto 4×5 con sombra de 1px y alineación perfecta al píxel (cero aliasing)
     let cursor = padX;
     for (const item of glyphs) {
       for (let r = 0; r < 5; r++) {
         const rowStr = item.g[r];
         for (let c = 0; c < item.w; c++) {
-          if (rowStr[c] === '1') {
-            const ty = (texH - 1 - padY) - r;
-            textMask[ty * texW + (cursor + c)] = 1;
+          if (rowStr[c] !== '1') continue;
+          const bx = left + (cursor + c) * px;
+          const by = top + (padY + r) * px;
+          // Micro-sombra oscura bajo cada píxel de letra
+          for (let py = 0; py < px; py++) {
+            for (let pxOff = 0; pxOff < px; pxOff++) {
+              put(bx + pxOff, by + py + px, cTextSh);
+            }
           }
         }
       }
       cursor += item.w + 1;
     }
 
-    const rX = this.cosY, rY = -this.sinY;
-    const vX = this.sinY, vY = this.cosY;
-    const faces = [
-      { id: 'south', nx: 0, ny: 1, span: halfX * 2 },
-      { id: 'east', nx: 1, ny: 0, span: halfY * 2 },
-      { id: 'north', nx: 0, ny: -1, span: halfX * 2 },
-      { id: 'west', nx: -1, ny: 0, span: halfY * 2 },
-    ];
-    let best = faces[0];
-    let bestScore = -1e9;
-    for (const f of faces) {
-      const front = f.nx * vX + f.ny * vY;
-      const right = f.nx * rX + f.ny * rY;
-      const score = front * 1.4 - right * 0.9;
-      if (front > 0.05 && score > bestScore) {
-        bestScore = score;
-        best = f;
+    cursor = padX;
+    for (const item of glyphs) {
+      for (let r = 0; r < 5; r++) {
+        const rowStr = item.g[r];
+        for (let c = 0; c < item.w; c++) {
+          if (rowStr[c] !== '1') continue;
+          const bx = left + (cursor + c) * px;
+          const by = top + (padY + r) * px;
+          for (let py = 0; py < px; py++) {
+            for (let pxOff = 0; pxOff < px; pxOff++) {
+              put(bx + pxOff, by + py, cText);
+            }
+          }
+        }
       }
+      cursor += item.w + 1;
     }
-
-    const maxSpan = best.span * 0.94;
-    const plaqueSpan = Math.min(maxSpan, Math.max(best.span * 0.66, texW * 0.155));
-    const halfP = plaqueSpan * 0.5;
-    const zBot = -skirtDepth + 0.08;
-    const zTop = -0.08;
-    const out = 0.15;
-
-    let a0, a1, a2, a3;
-    if (best.id === 'south') {
-      const y = halfY + out;
-      a0 = [-halfP, y, zBot, 0, 0]; a1 = [halfP, y, zBot, 1, 0];
-      a2 = [halfP, y, zTop, 1, 1];  a3 = [-halfP, y, zTop, 0, 1];
-    } else if (best.id === 'east') {
-      const x = halfX + out;
-      a0 = [x, halfP, zBot, 0, 0]; a1 = [x, -halfP, zBot, 1, 0];
-      a2 = [x, -halfP, zTop, 1, 1]; a3 = [x, halfP, zTop, 0, 1];
-    } else if (best.id === 'north') {
-      const y = -halfY - out;
-      a0 = [halfP, y, zBot, 0, 0]; a1 = [-halfP, y, zBot, 1, 0];
-      a2 = [-halfP, y, zTop, 1, 1]; a3 = [halfP, y, zTop, 0, 1];
-    } else {
-      const x = -halfX - out;
-      a0 = [x, -halfP, zBot, 0, 0]; a1 = [x, halfP, zBot, 1, 0];
-      a2 = [x, halfP, zTop, 1, 1]; a3 = [x, -halfP, zTop, 0, 1];
-    }
-
-    const pLeft = this.project(a0[0], a0[1], a0[2]);
-    const pRight = this.project(a1[0], a1[1], a1[2]);
-    if (pLeft.sx > pRight.sx) {
-      [a0, a1] = [[a1[0], a1[1], a1[2], 0, 0], [a0[0], a0[1], a0[2], 1, 0]];
-      [a3, a2] = [[a2[0], a2[1], a2[2], 0, 1], [a3[0], a3[1], a3[2], 1, 1]];
-    }
-
-    const isNight = this.theme.nightFactor > 0.45;
-    const plateBg = isNight ? [24, 22, 34] : [36, 31, 28];
-    const borderCol = [228, 186, 86];
-    const textCol = [255, 244, 202];
-    const rivetCol = [184, 142, 62];
-
-    const plaqueShader = (u, v) => {
-      const tx = clamp((u * texW) | 0, 0, texW - 1);
-      const ty = clamp((v * texH) | 0, 0, texH - 1);
-      if (u < 0.025 || u > 0.975 || v < 0.11 || v > 0.89) {
-        return packRGB(borderCol[0], borderCol[1], borderCol[2]);
-      }
-      if ((tx === 1 || tx === texW - 2) && ty === 4) {
-        return packRGB(rivetCol[0], rivetCol[1], rivetCol[2]);
-      }
-      if (textMask[ty * texW + tx]) {
-        return packRGB(textCol[0], textCol[1], textCol[2]);
-      }
-      return packRGB(plateBg[0], plateBg[1], plateBg[2]);
-    };
-
-    const topCol = packRGB(194, 152, 68);
-    const backDx = -best.nx * out, backDy = -best.ny * out;
-    this.drawQuad3D(
-      [a3[0] + backDx, a3[1] + backDy, zTop, 0, 0],
-      [a2[0] + backDx, a2[1] + backDy, zTop, 1, 0],
-      [a2[0], a2[1], zTop, 1, 1],
-      [a3[0], a3[1], zTop, 0, 1],
-      0, 0, 1, () => topCol, TAG_PLAQUE, true
-    );
-    this.drawQuad3D(a0, a1, a2, a3, best.nx, best.ny, 0, plaqueShader, TAG_PLAQUE, true);
   }
 
   addLight(x, y, z, radius, color, intensity = 1.0, spot = null) {
@@ -1134,6 +1139,9 @@ export class VoxelCanvas {
   }
 
   present() {
+    // Dibuja la placa frontal horizontal nítida antes del paso CRT para que se integre en todos los estilos
+    this.drawFrontPlaque();
+
     const { w, h, pix, theme } = this;
     if (theme.monoRamp) {
       const ramp = theme.monoRamp;

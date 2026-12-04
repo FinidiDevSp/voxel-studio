@@ -100,6 +100,9 @@ export function createScene() {
         rc.drawSphere(fx, -3.25, 3.25, 0.15, [255, 214, 118], { emissive: true, glow: 1.15 });
         rc.addLight(fx, -2.8, 3.0, 4.4, [255, 198, 104], 0.85);
       }
+    } else {
+      // Zócalo bajo de piedra en cutaway al ver la procesión desde atrás
+      rc.drawBox(-6.2, -5.4, 0.16, 6.2, -3.5, 0.85, [196, 168, 134], { topColor: [164, 138, 110] });
     }
 
     // 3. PASO PROCESIONAL DE PALIO (centro de la calle!) con movimiento suave de costaleros

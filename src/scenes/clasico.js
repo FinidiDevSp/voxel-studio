@@ -126,6 +126,9 @@ export function createScene() {
         },
       });
       rc.addLight(0, -4.4, 2.9, 4.4, [255, 214, 118], 0.75 + state.goalCelebration * 0.6);
+    } else {
+      // Grada baja en cutaway al girar el estadio 180°
+      rc.drawBox(-5.6, -5.2, 0, 5.6, -3.75, 0.62, [72, 76, 94], { topColor: [98, 102, 122] });
     }
 
     // 4. LAS 4 TORRES DE FOCOS DE ESTADIO ILUMINANDO EL CÉSPED EN 3D REAL!
