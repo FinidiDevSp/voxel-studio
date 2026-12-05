@@ -1,85 +1,85 @@
 <div align="center">
 
-# 🇪🇸 Voxel Studio — Edición España
+# 🇪🇸 Voxel Studio 2.0 — Ciudades de España
 
-### Motor de dioramas isométricos en pixel art 3D escrito en JavaScript puro
+### Dioramas modulares ensamblables en pixel art 3D fino (WebGL2 nativo · 0 dependencias)
 
-**Cero WebGL · Cero sprites · Cero dependencias · Cero paso de build**
+**9 piezas de Madrid que encajan desde el Km 0 · Tráfico, tren y barcas en vivo · 0 librerías · 0 sprites · 0 build**
 
 [![Demo en vivo](https://img.shields.io/badge/Demo%20en%20vivo-GitHub%20Pages-16a34a?style=for-the-badge)](https://finididevsp.github.io/voxel-studio/)
 [![Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-c60b1e?style=for-the-badge)](README.md)
 [![English](https://img.shields.io/badge/Language-English-1d4ed8?style=for-the-badge)](README.en.md)
 
-[![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-f7df1e?style=flat-square&logo=javascript&logoColor=000)](src/raster.js)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencias-0-22c55e?style=flat-square)](#arquitectura)
-[![Software Rasterizer](https://img.shields.io/badge/Motor-Software%203D%20Z--Buffer-8b5cf6?style=flat-square)](#características-del-motor)
-[![Scenes](https://img.shields.io/badge/Dioramas-8%20Escenas%20de%20Espa%C3%B1a-f97316?style=flat-square)](#los-8-dioramas)
+[![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-f7df1e?style=flat-square&logo=javascript&logoColor=000)](src/webgl-voxel.js)
+[![WebGL2](https://img.shields.io/badge/Motor-WebGL2%20Nativo%20MRT-8b5cf6?style=flat-square)](#arquitectura-del-motor-v20)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencias-0-22c55e?style=flat-square)](#inicio-rápido)
+[![Modular City](https://img.shields.io/badge/Ciudad%2001-Madrid%203×3-f97316?style=flat-square)](#madrid-33--los-9-tiles-animados)
 [![License: MIT](https://img.shields.io/badge/Licencia-MIT-0ea5e9?style=flat-square)](LICENSE)
 
 <br>
 
-![Voxel Studio — Dioramas 1–4: Plaza de Toros, Patio Andaluz, Chiringuito y Sagrada Familia](assets/dioramas-1-4.png)
+![Voxel Studio 2.0 — Madrid 3×3 al atardecer (Hora Dorada)](assets/madrid-tarde-3x3.png)
 
-![Voxel Studio — Dioramas 5–8: Verbena, Semana Santa, Reyes Magos y El Clásico](assets/dioramas-5-8.png)
+![Voxel Studio 2.0 — 9 piezas modulares de Madrid separadas en luz de día](assets/madrid-separado-dia.png)
 
-*Capturas nativas 1920×1080 exportadas directamente desde el motor (`📷`) sin una sola imagen externa.*
+*Capturas nativas `1920×1080` exportadas directamente desde el motor (`📷`) sin sprites ni librerías externas.*
 
 </div>
 
 ---
 
-## ✨ Qué es Voxel Studio
+## ✨ Novedades en v2.0 — De dioramas sueltos a ciudades modulares vivas
 
-**Voxel Studio** es un motor ligero de rasterización 3D isométrica en **JavaScript vanilla** que dibuja miniaturas vivas píxel a píxel sobre un `ImageData` con Z-buffer, luces 3D reales y dithering ordenado Bayer 4×4.
+**Voxel Studio 2.0** evoluciona el proyecto original hacia una serie de **ciudades de España en formato diorama modular 3×3** (estilo *Carcassonne*): cada monumento es una pieza independiente que se desliza por los ejes isométricos y encaja al milímetro con sus vecinas para formar una sola maqueta viva con tráfico, peatones, trenes y agua cruzando el mapa.
 
-Esta edición inaugural reúne **8 escenas icónicas de España** totalmente interactivas y listas para explorar en el navegador, integrar en tu web o grabar en vídeo a 60 fps exactos.
+La primera entrega de la serie es **Madrid (9 tiles)**, articulada desde la **Puerta del Sol (Km 0)** hacia los ejes de **Gran Vía–Alcalá** y **Castellana–Atocha**. Además, los **8 dioramas clásicos de v1** siguen accesibles en un clic desde la barra superior (`v1`, `1×4`, `Hero`).
 
-### 🚀 Características del motor
+<div align="center">
 
-- **Rasterizador por software 100 % propio (`src/raster.js`):** proyección ortográfica isométrica con rotación libre de cámara **360°** (`yaw`), triángulos y quads 3D con *backface culling* analítico, cilindros, esferas, cápsulas y superficies procedurales.
-- **Cielos pixel art dinámicos:** degradados Bayer de 3 paradas, nubes suaves con paralaje, sol o luna creciente con halo, aves planeando, estrellas en cruz, sombra flotante bajo la isla y rejilla CRT.
-- **Sombras 3D proyectadas + AO de contacto + Bloom emisivo:** sombras direccionales reales desde `sunDir`, oclusión ambiental en el suelo, luces puntuales/focos 3D en espacio mundo (`wx, wy, wz`) y halos pixelados automáticos en cirios, focos, estrellas y brasas.
-- **Placa de museo 3D grabada automáticamente:** placa de latón con fuente bitmap 4×5 montada en el borde frontal de la peana que se reorienta sola al girar la cámara 360°.
-- **Exportación integrada 1080p:** descarga en un clic de capturas **PNG 1920×1080** (`📷`) sin borrosidad y grabación directa de clips **WebM 1080p a 60 fps** (`🎥`) desde el navegador.
-- **Resolución HD Pixel y Retro (múltiplos enteros exactos de 1080p):**
-  - **Hero:** `640×360` (`×3 = 1920×1080`) o `384×216` (`×5 = 1920×1080`).
-  - **Cuadrícula 2×2:** `480×270` por celda (`960×540 ×2 = 1920×1080`).
-  - **Galería 4×2 (8 escenas a la vez):** `240×270` por celda (`960×540 ×2 = 1920×1080`).
-- **Clima y FX procedurales (`src/fx.js`):** lluvia, nieve, salpicaduras, humo/incienso, palmeras y geranios animados a 8 fps, guirnaldas catenarias y fuegos artificiales 3D.
+![Madrid 3×3 de noche — Oficinas en Torres KIO, neones de Gran Vía, Cibeles y Retiro](assets/madrid-noche-3x3.png)
+
+![Detalle fino de píxel en Puerta del Sol, Metrópolis, Cibeles y Atocha](assets/madrid-sol-detalle.png)
+
+</div>
 
 ---
 
-## 🗺️ Los 8 dioramas
+## 🗺️ Madrid 3×3 — Los 9 tiles animados
 
-| # | Diorama | Atmósfera por defecto | Qué incluye en vivo | Acción (`Espacio` / clic) |
-|---|---|---|---|---|
-| **1** | **Plaza de Toros** | Hora Dorada | Ruedo de albero, barrera roja, tendidos mudéjares con público, bandera ondeando, torero con capote y toro bravo | **¡Olé! Pase** (acelera la embestida y agita las gradas) |
-| **2** | **Patio Andaluz** | Sol de Agosto | Paredes encaladas, zócalo de azulejos, fuente central con chorros animados, naranjo, geranios en macetas azules y farolillos | **Pétalos y Luz** (brisa de pétalos de geranio) |
-| **3** | **Chiringuito** | Sol de Agosto | Mar turquesa con olas y espuma, arena dorada, chiringuito de cañizo, palmeras, sombrillas y barca de espetos | **Avivar Brasas** (chispas y resplandor 3D en la arena) |
-| **4** | **Sagrada Familia** | Hora Dorada | 4 torres fusiformes con pináculos polícromos, torre central con estrella, rosetón/vidrieras, palmera, estanque y grúa en obra | **Iluminar Vidrieras** (pulso de luz en fachada y estrella) |
-| **5** | **Verbena** | Noche de Verbena | Plaza nocturna, escenario con luces disco, caseta-barra, guirnaldas de banderines cruzadas y gente bailando | **Fuegos Artificiales** (estallidos 3D iluminando la plaza) |
-| **6** | **Semana Santa** | Noche de Verbena | Calle histórica con balcones, paso dorado con palio, candelería encendida en 3D, nazarenos con capirotes y cirios | **Levantá e Incienso** (eleva el paso y lanza humo de incienso) |
-| **7** | **Reyes Magos** | Noche + Nieve | Cabalgata navideña, arcos de luces, árbol iluminado, carroza real con estrella de Oriente y Melchor, Gaspar y Baltasar | **Lluvia de Caramelos** (caramelos con física hacia el público) |
-| **8** | **El Clásico** | Noche de Verbena | Mini estadio con césped a rayas, porterías, 4 torres de focos 3D, gradas azulgranas vs blancas, marcador y partido en vivo | **¡GOL! y Fuegos** (celebración en gradas, marcador y fuegos) |
+Cada pieza mide `12×12` unidades de mundo y comparte conectores de avenida, aceras y bordillos con sus vecinas:
+
+| Posición | Monumento | Detalle arquitectónico | Animación en vivo |
+|---|---|---|---|
+| **Centro `(0, 0)`** | **Puerta del Sol (Km 0)** | Real Casa de Correos, torre del reloj, placa del Km 0, Oso y el Madroño, boca del Metro y quiosco castizo | Agujas del reloj, bola dorada con campanadas (`⚡`), peatones y tráfico |
+| **Oeste `(-1, 0)`** | **Gran Vía & Metrópolis** | Edificio Metrópolis con cúpula negra y dorada, edificios clásicos y cine con neones pixel art | Taxis blancos con franja roja, autobuses azules EMT y rótulo animado |
+| **Este `(+1, 0)`** | **Puerta de Alcalá & Cibeles** | Los 5 arcos de granito con frontón + Fuente de Cibeles en glorieta circular | Chorros de agua 3D animados, foco subacuático y coches rodeando la rotonda |
+| **NO `(-1, -1)`** | **Palacio Real & Sabatini** | Fachada de piedra blanca con columnas, frontón y Jardines de Sabatini simétricos | Estanque reflectante con surtidores y paseantes |
+| **Norte `(0, -1)`** | **Torres KIO (Castellana)** | Dos torres inclinadas 15° con muro cortina y oficinas iluminadas + obelisco | Balizas rojas parpadeantes en azoteas y tráfico por la Castellana |
+| **NE `(+1, -1)`** | **Plaza de Las Ventas** | Ruedo circular neomudéjar en ladrillo rojo, azulejos y torretas con cúpulas | Actividad en el albero y bandera ondeando al viento |
+| **SO `(-1, +1)`** | **Plaza Mayor** | Fachadas rojo bermellón, soportales porticados, chapiteles de pizarra, Felipe III y terrazas | Gente paseando por la plaza y luces cálidas bajo los arcos |
+| **Sur `(0, +1)`** | **Estación de Atocha** | Nave histórica abovedada en hierro y cristal, pabellones de ladrillo y palmeras interiores | Tren animado entrando y saliendo suavemente por las vías |
+| **SE `(+1, +1)`** | **Parque del Retiro** | Estanque turquesa, columnata semicircular de Alfonso XII, embarcadero y arboleda otoñal | 3 barquitas de remos navegando por el estanque y corredores |
 
 ---
 
-## 🎨 4 estilos visuales en tiempo real
+## 🚀 Arquitectura del motor v2.0
 
-Cualquier diorama se puede ver simultáneamente bajo **4 motores de iluminación y color** (modo `1×4 Estilos`):
-
-![Sagrada Familia en 4 estilos de iluminación en tiempo real](assets/estilos-4x.png)
-
-1. **Sol de Agosto** — Luz mediterránea nítida sobre tablero claro con sombras añil.
-2. **Hora Dorada** — Atardecer cálido con sombras largas violeta y luces doradas.
-3. **Noche de Verbena** — Cielo estrellado profundo donde brillan luces puntuales, cirios, brasas y focos.
-4. **CRT Ámbar** — Monitor retro de fósforo ámbar monocromo con *scanlines* y dithering.
+- **Motor WebGL2 nativo 100 % propio (`src/webgl-voxel.js`, 0 Three.js, 0 librerías):**
+  - **Resolución pixel-art fina entera:** renderiza en `960×540` (`×2 = 1920×1080`, modo `HD`) o `640×360` (`×3 = 1920×1080`, modo `Retro`) con filtrado `GL_NEAREST` estricto.
+  - **Mapa de sombras reales `2048×2048`:** los edificios, arcos, árboles y torres proyectan sombras 3D reales sobre calles, plazas y edificios vecinos con borde dithered Bayer.
+  - **Pipeline MRT de 3 buffers + post-proceso pixel art:** genera biseles luminosos de 1 px en aristas superiores, contornos tintados de 1 px por profundidad/normales, AO de contacto, cel-shading con desplazamiento tonal cálido/frío y bloom pixelado Bayer 4×4.
+  - **Materiales procedurales en espacio mundo:** ladrillo madrileño, pizarra, granito, agua animada con destellos y muro cortina con oficinas encendidas aleatoriamente al caer la noche.
+  - **Hasta 44 luces puntuales 3D en tiempo real** + 4 atmósferas (`Sol de Agosto`, `Hora Dorada`, `Noche de Verbena`, `CRT Ámbar`) + clima (`Sol`, `Lluvia`, `Nieve`).
+- **Orquestador modular de ciudades (`src/world.js` + `src/cities/`):**
+  - Diseñado para ir incorporando nuevas ciudades de España en próximas versiones (`v2.1 Barcelona`, `v2.2 Sevilla`, `v2.3 Valencia`, `v2.4 Bilbao`…).
+  - Incluye modo **`Reel`** cinematográfico de 19,5 s y exportación directa en un clic a **PNG `1920×1080`** (`📷`) y **WebM `1920×1080` a 60 fps** (`🎥`).
+- **Motor software v1 preservado (`src/raster.js` + `src/scenes/`):** los 8 dioramas originales de España siguen intactos en las vistas `v1`, `1×4` y `Hero`.
 
 ---
 
 ## ⚡ Inicio rápido
 
-No requiere `npm install` ni herramientas de compilación. Solo necesitas un servidor estático local (por ejemplo, el script incluido en Python 3):
+Sin `npm install` ni compilación. Solo un servidor estático local:
 
 ```bash
 git clone https://github.com/FinidiDevSp/voxel-studio.git
@@ -89,113 +89,36 @@ python3 serve.py
 
 Abre en el navegador: **http://127.0.0.1:5310/**
 
-> También puedes desplegar la carpeta directamente en **GitHub Pages**, **Cloudflare Pages** o **Vercel** como sitio 100 % estático.
-
 ---
 
-## 🎮 Controles y atajos
+## 🎮 Controles y parámetros URL
 
 | Control | Acción |
 |---|---|
 | **Arrastrar con el ratón** | Rotar la cámara isométrica libremente (360°) |
-| **Clic en una celda / `Espacio`** | Disparar la acción interactiva del diorama |
-| **Doble clic en una celda** | Abrir ese diorama en modo **Hero** a pantalla completa |
-| **Teclas `1` – `8`** | Saltar directamente a cualquiera de los 8 dioramas |
-| **Flechas `←` / `→` o `⟲` / `⟳`** | Girar la cámara en pasos fijos |
-| **Botón `HD` / `Retro`** | Alternar densidad de píxeles en vivo |
-| **Botón `📷` / `🎥`** | Descargar captura PNG 1080p sin suavizado / Grabar clip WebM 1080p a 60 fps |
-| **Botón `Reel`** | Reproducir la secuencia automática de 15 s (ideal para vídeo) |
+| **Rueda del ratón** | Zoom suave sobre cualquier monumento o sobre Madrid completo |
+| **`3×3` / `Separar` / `Km 0`** | Ensamblar Madrid completo, separar las 9 piezas o volver al tile central |
+| **Selector de monumento** | Volar suavemente a cualquiera de los 9 tiles de Madrid |
+| **`Día` / `Tarde` / `Noche` / `CRT`** | Cambiar el motor de iluminación en directo |
+| **`⚡` / `Espacio`** | Activar campanadas de Sol, chorros de Cibeles, tren y ruedo |
+| **`📷` / `🎥`** | Exportar PNG nativo `1920×1080` o grabar vídeo WebM 60 fps |
+
+Parámetros URL útiles:
+- `?view=city&style=noche-verbena&assemble=assembled` — Madrid 3×3 de noche.
+- `?view=city&assemble=exploded&style=sol-agosto` — Las 9 piezas separadas de día.
+- `?view=city&tile=sol&style=hora-dorada` — Primer plano en Puerta del Sol (Km 0).
+- `?view=reel&clean=1&demo=1&autorecord=19.5` — Modo limpio con grabación automática del Reel.
+- `?view=gallery` — Galería clásica v1 (8 dioramas en JS software).
 
 ---
 
-## 🔗 Parámetros URL y modo grabación limpia
+## 🗺️ Próximas ciudades (Roadmap)
 
-Pensado para compartir enlaces directos o grabar clips limpios para X/YouTube sin interfaz del navegador:
-
-```text
-/?clean=1&demo=1&view=gallery                          # Mosaico 4×2 limpio (los 8 dioramas)
-/?clean=1&demo=1&view=quadA                            # 2×2 Bloque A (escenas 1–4 en HD)
-/?clean=1&demo=1&view=quadB                            # 2×2 Bloque B (escenas 5–8 en HD)
-/?clean=1&demo=1&view=styles&scene=sagrada-familia     # 1 diorama × 4 estilos en vivo
-/?clean=1&demo=1&view=hero&scene=clasico&orbit=1       # Hero girando 360°
-/?clean=1&demo=1&view=reel                             # Hype Reel automático de 15 s
-```
-
-### API determinista (`window.__studio`)
-
-Para captura fotograma a fotograma sin pérdida de cuadros (por ejemplo con Playwright + `ffmpeg` usando `-vf scale=1920:1080:flags=neighbor`):
-
-```js
-window.__studio.setView('hero');
-window.__studio.setScene('patio-andaluz');
-window.__studio.setStyle('noche-verbena');
-window.__studio.trigger();
-window.__studio.step(1 / 60); // avanza exactamente 1 frame a 60 fps
-```
-
----
-
-## 🗂️ Arquitectura
-
-```text
-.
-├── index.html                  # Interfaz del estudio y rejillas 4×2 / 2×2 / Hero
-├── serve.py                    # Servidor HTTP local sin caché (Python 3)
-├── assets/                     # Capturas oficiales para documentación
-├── LICENSE                     # Licencia MIT
-└── src/
-    ├── raster.js               # Motor 3D software: cámara, Z-buffer, luces 3D, dithering, bordes
-    ├── styles.js               # 4 atmósferas intercambiables en tiempo real
-    ├── fx.js                   # Clima, vegetación, personajes, guirnaldas y fuegos artificiales
-    ├── studio.js               # Orquestador multi-vista, cámara 360° y Hype Reel
-    └── scenes/
-        ├── plaza-toros.js      # 1 · Plaza de Toros
-        ├── patio-andaluz.js    # 2 · Patio Andaluz
-        ├── chiringuito.js      # 3 · Chiringuito
-        ├── sagrada-familia.js  # 4 · Sagrada Familia
-        ├── verbena.js          # 5 · Verbena
-        ├── semana-santa.js     # 6 · Semana Santa
-        ├── reyes-magos.js      # 7 · Reyes Magos
-        └── clasico.js          # 8 · El Clásico
-```
-
----
-
-## 🧩 Crea tu propio diorama en 5 minutos
-
-Añadir una escena nueva solo requiere exportar `meta` y `createScene()` en `src/scenes/mi-escena.js` y registrarla en `src/studio.js`:
-
-```js
-import { TAG_GROUND } from '../raster.js';
-
-export const meta = {
-  id: 'mi-pueblo',
-  title: 'Mi Pueblo',
-  subtitle: 'Ejemplo mínimo',
-  defaultStyle: 'hora-dorada',
-  defaultWeather: 'clear',
-  actionLabel: 'Acción',
-};
-
-export function createScene() {
-  return {
-    trigger() {},
-    update(dt, demo) {},
-    render(rc, time, weather) {
-      rc.drawIsland(5, 5, 1, (x, y, ix, iy) => ({
-        color: rc.shadeColor([210, 190, 150], 0, 0, 1, ix, iy, 0),
-        tag: TAG_GROUND,
-      }));
-      rc.drawBox(-1.5, -1.5, 0, 1.5, 1.5, 2.5, [242, 236, 224]);
-      rc.addLight(0, 2, 2, 5, [255, 210, 120], 1.0);
-      rc.applyLights();
-      rc.applyOutlines();
-    },
-  };
-}
-```
-
-¡Las Pull Requests con nuevos rincones, monumentos o fiestas de tu ciudad son más que bienvenidas!
+¿Qué ciudad española quieres ver en la próxima versión `v2.1`? Abre un Issue o responde en X (`@itsfinidi`):
+- **Barcelona 3×3** (Sagrada Familia, Casa Batlló, Park Güell, Barceloneta, Torre Glòries…)
+- **Sevilla 3×3** (Plaza de España, Giralda, Torre del Oro, Triana, Setas…)
+- **Valencia 3×3** (Ciudad de las Artes, Torres de Serranos, Malvarrosa, Miguelete…)
+- **Bilbao / Granada / Málaga / Santiago**
 
 ---
 
@@ -203,4 +126,4 @@ export function createScene() {
 
 Distribuido bajo licencia **MIT**. Consulta [LICENSE](LICENSE) para más detalles.
 
-Hecho por **finidi dev** ([@itsfinidi](https://x.com/itsfinidi)).
+Hecho por **finidi dev** (`@itsfinidi`).

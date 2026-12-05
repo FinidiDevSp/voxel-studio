@@ -1,9 +1,13 @@
 /**
- * Voxel Studio — Orquestador Multi-Vista (Edición España · 8 Dioramas)
- * Vistas: Galería 4×2 (8 en vivo), 2×2 Bloque A/B, 1×4 Estilos, Hero 640×360 y Hype Reel 15s.
+ * Voxel Studio v2.0 — Orquestador Multi-Modo (Ciudades Modulares WebGL2 + Galería Clásica v1)
+ * - Modo principal: Madrid 3×3 (9 tiles modulares ensamblables en pixel-art fino 960×540 ×2 = 1080p)
+ * - Modo Reel 2.0: coreografía cinematográfica de 19,5 s desde Km 0 hasta todo Madrid iluminado
+ * - Modos clásicos v1 preservados: Galería 4×2, 2×2 A/B, 1×4 Estilos y Hero
  */
 
 import { VoxelCanvas } from './raster.js';
+import { ModularCityWorld } from './world.js';
+import { CITY_MAP } from './cities/madrid.js';
 import { STYLES, STYLE_ORDER } from './styles.js';
 import * as plazaToros from './scenes/plaza-toros.js';
 import * as patioAndaluz from './scenes/patio-andaluz.js';
@@ -26,14 +30,16 @@ export const SCENE_LIST = [
 ];
 export const SCENE_MAP = Object.fromEntries(SCENE_LIST.map(s => [s.meta.id, s]));
 
-// Todas las resoluciones son múltiplos enteros exactos de 1920×1080 (16:9)
+// Resoluciones múltiplos enteros exactos de 1920×1080 (16:9)
 const RES_PRESETS = {
   hd: {
+    city: [960, 540],    // ×2 = 1920×1080 (pixel-art ultra fino)
     single: [640, 360],  // ×3 = 1920×1080
     quad: [480, 270],    // 2×2 = 960×540 -> ×2 = 1920×1080
     oct: [240, 270],     // 4×2 = 960×540 -> ×2 = 1920×1080
   },
   retro: {
+    city: [640, 360],    // ×3 = 1920×1080
     single: [384, 216],  // ×5 = 1920×1080
     quad: [240, 135],    // 2×2 = 480×270 -> ×4 = 1920×1080
     oct: [160, 180],     // 4×2 = 640×360 -> ×3 = 1920×1080
@@ -49,36 +55,46 @@ export function mountStudio() {
 
   const stage = document.getElementById('stage');
   const gridEl = document.getElementById('grid');
+  const cityHud = document.getElementById('city-hud');
 
-  const validViews = ['gallery', 'quadA', 'quadB', 'styles', 'hero', 'reel'];
+  const validViews = ['city', 'reel', 'gallery', 'quadA', 'quadB', 'styles', 'hero'];
   const state = {
-    view: validViews.includes(params.get('view')) ? params.get('view') : 'gallery',
+    view: validViews.includes(params.get('view')) ? params.get('view') : 'city',
+    cityId: CITY_MAP[params.get('city')] ? params.get('city') : 'madrid',
+    tileId: params.get('tile') || 'all',
+    assemble: ['assembled', 'exploded', 'single'].includes(params.get('assemble')) ? params.get('assemble') : 'assembled',
     sceneId: SCENE_MAP[params.get('scene')] ? params.get('scene') : 'sagrada-familia',
     styleId: STYLES[params.get('style')] ? params.get('style') : 'hora-dorada',
-    weather: ['auto', 'clear', 'rain', 'storm', 'snow'].includes(params.get('weather')) ? params.get('weather') : 'auto',
+    weather: ['auto', 'clear', 'rain', 'storm', 'snow'].includes(params.get('weather')) ? params.get('weather') : 'clear',
     res: params.get('res') === 'retro' ? 'retro' : 'hd',
     demo: params.get('demo') !== '0',
     orbit: params.get('orbit') === '1',
     yawOffset: 0,
+    zoomBias: 1.0,
     time: 0,
     reelTime: 0,
-    reelShot: '',
   };
 
   const instances = Object.fromEntries(SCENE_LIST.map(s => [s.meta.id, s.createScene()]));
   let slots = [];
+  let cityWorld = null;
+  let cityCanvas = null;
+  let lastCityRender = null;
 
-  function resolveWeather(sceneMeta) {
-    return state.weather === 'auto' ? sceneMeta.defaultWeather : state.weather;
+  function isCityView() {
+    return state.view === 'city' || state.view === 'reel';
   }
 
-  function configureCamera(rc, sceneId, yaw) {
-    // Escala ampliada por motor con margen limpio en todas las celdas (incluyendo placa 3D)
+  function resolveWeather(sceneMeta) {
+    return state.weather === 'auto' ? (sceneMeta?.defaultWeather || 'clear') : state.weather;
+  }
+
+  function configureCameraV1(rc, sceneId, yaw) {
     const isOct = rc.w <= 240 && rc.h >= 180;
     const minDim = Math.min(rc.w * (isOct ? 0.84 : 0.86), rc.h);
     const baseScale = minDim * (isOct ? 0.075 : 0.080);
     const isTall = sceneId === 'sagrada-familia';
-    const cyRatio = isTall ? 0.70 : sceneId === 'plaza-toros' ? 0.56 : sceneId === 'clasico' ? 0.57 : 0.57;
+    const cyRatio = isTall ? 0.70 : 0.57;
     const scaleMul = isTall ? 0.82 : sceneId === 'chiringuito' || sceneId === 'clasico' ? 0.90 : 0.91;
 
     rc.setCamera({
@@ -89,10 +105,38 @@ export function mountStudio() {
     });
   }
 
-  function buildSlots(layout) {
+  function buildCitySlot() {
+    gridEl.innerHTML = '';
+    gridEl.className = 'layout-single';
+    slots = [];
+
+    const [w, h] = RES_PRESETS[state.res].city;
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    cell.appendChild(canvas);
+    gridEl.appendChild(cell);
+
+    cityCanvas = canvas;
+    cityWorld = new ModularCityWorld(canvas, w, h);
+    cityWorld.loadCity(state.cityId);
+    cityWorld.setAssembleMode(state.assemble);
+    cityWorld.setFocusTile(state.tileId);
+    if (state.assemble === 'assembled') cityWorld.assembleValue = 1.0;
+    else if (state.assemble === 'single') cityWorld.assembleValue = 0.0;
+    else if (state.assemble === 'exploded') { cityWorld.assembleValue = 1.0; cityWorld.explodeGap = 2.6; }
+
+    slots.push({ cell, canvas, isCity: true });
+  }
+
+  function buildV1Slots(layout) {
     gridEl.innerHTML = '';
     gridEl.className = `layout-${layout}`;
     slots = [];
+    cityWorld = null;
+    cityCanvas = null;
 
     const count = layout === 'single' ? 1 : layout === 'quad' ? 4 : 8;
     const [w, h] = RES_PRESETS[state.res][layout];
@@ -114,13 +158,12 @@ export function mountStudio() {
 
       cell.addEventListener('click', () => {
         if (draggingMoved) return;
-        const cfg = getSlotConfig(i);
-        if (!cfg) return;
-        instances[cfg.sceneId].trigger();
+        const cfg = getV1SlotConfig(i);
+        if (cfg) instances[cfg.sceneId].trigger();
       });
 
       cell.addEventListener('dblclick', () => {
-        const cfg = getSlotConfig(i);
+        const cfg = getV1SlotConfig(i);
         if (!cfg) return;
         state.sceneId = cfg.sceneId;
         state.styleId = SCENE_MAP[cfg.sceneId].meta.defaultStyle;
@@ -129,204 +172,112 @@ export function mountStudio() {
         renderFrame();
       });
 
-      slots.push({ cell, canvas, rc, badge, index: i });
+      slots.push({ cell, canvas, rc, badge, index: i, isCity: false });
     }
   }
 
-  function getReelConfig() {
-    const t = state.reelTime % 19.5;
-    if (t < 2.2) {
-      return { shot: 'quadA-hook', layout: 'quad', mode: 'quadA', swayAmp: 0.08, caption: null };
-    }
-    if (t < 4.4) {
-      return { shot: 'quadB-hook', layout: 'quad', mode: 'quadB', swayAmp: 0.08, caption: null };
-    }
-    if (t < 10.4) {
-      // Giro pausado y cinematográfico (6,0 s con ease-in-out suave sobre ~215°)
-      const u = (t - 4.4) / 6.0;
-      const eased = u * u * (3 - 2 * u);
-      return {
-        shot: 'hero-patio-360',
-        layout: 'single',
-        mode: 'hero',
-        sceneId: 'patio-andaluz',
-        styleId: 'sol-agosto',
-        weather: 'clear',
-        forcedYaw: eased * (Math.PI * 1.2),
-        caption: 'REAL-TIME 3D  ·  0 WEBGL  ·  0 SPRITES',
-      };
-    }
-    if (t < 13.8) {
-      const sway = Math.sin((t - 10.4) * 0.85) * 0.24;
-      return {
-        shot: 'styles-sagrada',
-        layout: 'quad',
-        mode: 'styles',
-        sceneId: 'sagrada-familia',
-        weather: 'clear',
-        forcedYaw: sway,
-        caption: '4 LIVE LIGHTING ENGINES',
-      };
-    }
-    if (t < 16.5) {
-      const sway = (t - 13.8) * 0.18 - 0.24;
-      return {
-        shot: 'hero-clasico-gol',
-        layout: 'single',
-        mode: 'hero',
-        sceneId: 'clasico',
-        styleId: 'noche-verbena',
-        weather: 'clear',
-        forcedYaw: sway,
-        caption: 'DYNAMIC 3D LIGHTS & PARTICLES',
-      };
-    }
-    return {
-      shot: 'oct-finale',
-      layout: 'oct',
-      mode: 'gallery',
-      swayAmp: 0.10,
-      caption: null,
-      endCard: t >= 17.7,
-    };
-  }
-
-  function getSlotConfig(i) {
-    if (state.view === 'reel') {
-      const r = getReelConfig();
-      if (r.mode === 'hero') {
-        const sc = SCENE_MAP[r.sceneId];
-        return { sceneId: r.sceneId, styleId: r.styleId, weather: r.weather, label: `${sc.meta.title} · ${STYLES[r.styleId].name}` };
-      }
-      if (r.mode === 'styles') {
-        const stId = STYLE_ORDER[i];
-        return { sceneId: r.sceneId, styleId: stId, weather: r.weather, label: STYLES[stId].name };
-      }
-      if (r.mode === 'quadA' || r.mode === 'quadB') {
-        const offset = r.mode === 'quadB' ? 4 : 0;
-        const sc = SCENE_LIST[offset + i];
-        return { sceneId: sc.meta.id, styleId: sc.meta.defaultStyle, weather: sc.meta.defaultWeather, label: sc.meta.title };
-      }
-      const sc = SCENE_LIST[i];
-      return { sceneId: sc.meta.id, styleId: sc.meta.defaultStyle, weather: sc.meta.defaultWeather, label: sc.meta.title };
-    }
-
+  function getV1SlotConfig(i) {
     if (state.view === 'hero') {
       const sc = SCENE_MAP[state.sceneId];
-      return {
-        sceneId: state.sceneId,
-        styleId: state.styleId,
-        weather: resolveWeather(sc.meta),
-        label: `${sc.meta.title} · ${STYLES[state.styleId].name}`,
-      };
+      return { sceneId: state.sceneId, styleId: state.styleId, weather: resolveWeather(sc.meta), label: `${sc.meta.title} · ${STYLES[state.styleId].name}` };
     }
-
     if (state.view === 'styles') {
-      const sc = SCENE_MAP[state.sceneId];
       const stId = STYLE_ORDER[i];
-      return {
-        sceneId: state.sceneId,
-        styleId: stId,
-        weather: resolveWeather(sc.meta),
-        label: STYLES[stId].name,
-      };
+      return { sceneId: state.sceneId, styleId: stId, weather: resolveWeather(SCENE_MAP[state.sceneId].meta), label: STYLES[stId].name };
     }
-
     if (state.view === 'quadA' || state.view === 'quadB') {
       const offset = state.view === 'quadB' ? 4 : 0;
       const sc = SCENE_LIST[offset + i];
-      return {
-        sceneId: sc.meta.id,
-        styleId: sc.meta.defaultStyle,
-        weather: resolveWeather(sc.meta),
-        label: sc.meta.title,
-      };
+      return { sceneId: sc.meta.id, styleId: sc.meta.defaultStyle, weather: resolveWeather(sc.meta), label: sc.meta.title };
     }
-
-    // gallery (4×2 = las 8 escenas españolas a la vez!)
     const sc = SCENE_LIST[i];
-    return {
-      sceneId: sc.meta.id,
-      styleId: sc.meta.defaultStyle,
-      weather: resolveWeather(sc.meta),
-      label: sc.meta.title,
-    };
+    return { sceneId: sc.meta.id, styleId: sc.meta.defaultStyle, weather: resolveWeather(sc.meta), label: sc.meta.title };
   }
 
   let currentLayout = '';
   function ensureLayout() {
-    let want = state.view === 'hero' ? 'single' : state.view === 'gallery' ? 'oct' : 'quad';
-    if (state.view === 'reel') {
-      const r = getReelConfig();
-      want = r.layout;
-      if (r.shot !== state.reelShot) {
-        state.reelShot = r.shot;
-        if (r.shot === 'quadA-hook') {
-          instances['plaza-toros'].trigger();
-          instances['chiringuito'].trigger();
-          instances['sagrada-familia'].trigger();
-        }
-        if (r.shot === 'quadB-hook') {
-          instances['verbena'].trigger();
-          instances['semana-santa'].trigger();
-          instances['reyes-magos'].trigger();
-        }
-        if (r.shot === 'hero-patio-360') instances['patio-andaluz'].trigger();
-        if (r.shot === 'styles-sagrada') instances['sagrada-familia'].trigger();
-        if (r.shot === 'hero-clasico-gol') instances['clasico'].trigger();
-        if (r.shot === 'oct-finale') {
-          instances['verbena'].trigger();
-          instances['reyes-magos'].trigger();
-          instances['clasico'].trigger();
+    if (isCityView()) {
+      const key = `city:${state.res}`;
+      if (key !== currentLayout) {
+        currentLayout = key;
+        if (cityWorld && cityCanvas) {
+          const [w, h] = RES_PRESETS[state.res].city;
+          cityWorld.resize(w, h);
+        } else {
+          buildCitySlot();
         }
       }
+      return;
     }
-    const layoutKey = `${want}:${state.res}`;
-    if (layoutKey !== currentLayout) {
-      currentLayout = layoutKey;
-      buildSlots(want);
+
+    const want = state.view === 'hero' ? 'single' : state.view === 'gallery' ? 'oct' : 'quad';
+    const key = `v1:${want}:${state.res}`;
+    if (key !== currentLayout) {
+      currentLayout = key;
+      buildV1Slots(want);
     }
   }
 
-  function updateThemeChrome() {
-    const activeStyle = state.view === 'hero' ? STYLES[state.styleId] : STYLES['noche-verbena'];
-    document.body.dataset.theme = activeStyle.nightFactor > 0.5 ? 'dark' : 'light';
-    document.body.style.background = activeStyle.pageBg;
+  function updateThemeChrome(activeStyle) {
+    const st = activeStyle || STYLES[state.styleId] || STYLES['hora-dorada'];
+    document.body.dataset.theme = st.nightFactor > 0.5 ? 'dark' : 'light';
+    document.body.style.background = st.pageBg;
   }
 
   function renderFrame() {
     ensureLayout();
-    updateThemeChrome();
 
-    const reelCfg = state.view === 'reel' ? getReelConfig() : null;
-    const sway = state.orbit
-      ? state.time * 0.42
-      : reelCfg
-        ? (reelCfg.forcedYaw !== undefined ? reelCfg.forcedYaw : Math.sin(state.time * 0.85) * reelCfg.swayAmp)
-        : (state.demo ? Math.sin(state.time * 0.55) * 0.09 : 0);
+    if (isCityView() && cityWorld) {
+      const savedHalfH = cityWorld.camHalfH;
+      if (state.view === 'city') {
+        cityWorld.camHalfH = Math.max(4.8, Math.min(24.0, savedHalfH * state.zoomBias));
+      }
+      lastCityRender = cityWorld.render({
+        time: state.time,
+        reelMode: state.view === 'reel',
+        reelTime: state.reelTime,
+        styleId: state.styleId,
+        weather: state.weather,
+        yawOffset: state.yawOffset,
+        orbit: state.orbit,
+        demo: state.demo,
+      });
+      if (state.view === 'city') cityWorld.camHalfH = savedHalfH;
+      updateThemeChrome(lastCityRender.theme);
+      if (cityHud) {
+        const city = CITY_MAP[state.cityId];
+        const tDef = city.tiles.find(t => t.id === state.tileId);
+        cityHud.style.display = state.view === 'city' ? '' : 'none';
+        cityHud.textContent = tDef
+          ? `${city.name.toUpperCase()} · ${tDef.title} · Arrastra para rotar`
+          : `${city.name.toUpperCase()} 3×3 · 9 tiles vivos · Arrastra para rotar · Rueda para zoom`;
+      }
+      if (recording) blitComposite();
+      return;
+    }
+
+    if (cityHud) cityHud.style.display = 'none';
+    updateThemeChrome(state.view === 'hero' ? STYLES[state.styleId] : STYLES['noche-verbena']);
+    const sway = state.orbit ? state.time * 0.42 : (state.demo ? Math.sin(state.time * 0.55) * 0.09 : 0);
 
     for (const slot of slots) {
-      const cfg = getSlotConfig(slot.index);
+      const cfg = getV1SlotConfig(slot.index);
       const theme = STYLES[cfg.styleId];
       const inst = instances[cfg.sceneId];
-      const yaw = BASE_YAW + state.yawOffset + sway;
-
-      configureCamera(slot.rc, cfg.sceneId, yaw);
+      configureCameraV1(slot.rc, cfg.sceneId, BASE_YAW + state.yawOffset + sway);
       slot.rc.plaqueTitle = SCENE_MAP[cfg.sceneId].meta.title;
       slot.rc.beginFrame(theme, state.time);
       inst.render(slot.rc, state.time, cfg.weather);
       slot.rc.present();
-      // En 1×4 Estilos mostramos el nombre del estilo en el badge; en las demás vistas la placa 3D ya identifica el diorama
-      const showStyleBadge = state.view === 'styles' || (state.view === 'reel' && reelCfg?.mode === 'styles');
+      const showStyleBadge = state.view === 'styles';
       slot.badge.textContent = showStyleBadge ? STYLES[cfg.styleId].name : cfg.label;
       slot.badge.style.display = showStyleBadge ? '' : 'none';
       slot.badge.dataset.dark = theme.nightFactor > 0.5 ? '1' : '0';
     }
-
     if (recording) blitComposite();
   }
 
-  /* ---------- Exportador integrado: PNG 1080p y Grabador WebM 60 fps ---------- */
+  /* ---------- Exportador integrado: PNG 1920×1080 y Grabador WebM 60 fps ---------- */
   const compCanvas = document.createElement('canvas');
   compCanvas.width = 1920;
   compCanvas.height = 1080;
@@ -340,7 +291,7 @@ export function mountStudio() {
 
   function blitComposite() {
     compCtx.imageSmoothingEnabled = false;
-    compCtx.fillStyle = '#111626';
+    compCtx.fillStyle = '#0e1222';
     compCtx.fillRect(0, 0, 1920, 1080);
 
     const n = slots.length;
@@ -364,14 +315,14 @@ export function mountStudio() {
       }
     }
 
-    if (state.view === 'reel') {
-      const r = getReelConfig();
+    if (state.view === 'reel' && lastCityRender?.reelMeta) {
+      const r = lastCityRender.reelMeta;
       if (r.caption) {
         compCtx.save();
-        compCtx.font = '700 30px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+        compCtx.font = '700 28px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
         const tw = compCtx.measureText(r.caption).width;
-        const padX = 28, boxW = tw + padX * 2, boxH = 54;
-        const bx = (1920 - boxW) * 0.5, by = 34;
+        const padX = 26, boxW = tw + padX * 2, boxH = 50;
+        const bx = (1920 - boxW) * 0.5, by = 32;
         compCtx.fillStyle = 'rgba(11, 14, 25, 0.84)';
         compCtx.fillRect(bx, by, boxW, boxH);
         compCtx.strokeStyle = '#e8be58';
@@ -385,8 +336,8 @@ export function mountStudio() {
       }
       if (r.endCard) {
         compCtx.save();
-        compCtx.fillStyle = 'rgba(11, 14, 25, 0.88)';
-        const bw = 980, bh = 210, bx = (1920 - bw) * 0.5, by = (1080 - bh) * 0.5;
+        compCtx.fillStyle = 'rgba(11, 14, 25, 0.90)';
+        const bw = 1040, bh = 216, bx = (1920 - bw) * 0.5, by = (1080 - bh) * 0.5;
         compCtx.fillRect(bx, by, bw, bh);
         compCtx.strokeStyle = '#e8be58';
         compCtx.lineWidth = 4;
@@ -395,10 +346,10 @@ export function mountStudio() {
         compCtx.textBaseline = 'middle';
         compCtx.fillStyle = '#fff6ce';
         compCtx.font = '700 54px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText('VOXEL STUDIO · SPAIN EDITION', 960, by + 76);
+        compCtx.fillText('VOXEL STUDIO 2.0 · MADRID', 960, by + 78);
         compCtx.fillStyle = '#9cc4ff';
-        compCtx.font = '600 30px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText('0 WEBGL  ·  0 SPRITES  ·  100% VANILLA JS  ·  MIT', 960, by + 144);
+        compCtx.font = '600 28px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+        compCtx.fillText('9 MODULAR TILES · PURE WEBGL2 PIXEL-ART · MIT', 960, by + 148);
         compCtx.restore();
       }
     }
@@ -413,7 +364,7 @@ export function mountStudio() {
   function exportPNG() {
     blitComposite();
     const a = document.createElement('a');
-    a.download = `voxel-studio-${state.view}-${state.sceneId}.png`;
+    a.download = `voxel-studio-v2-${state.view}-${state.cityId}-${state.styleId}.png`;
     a.href = compCanvas.toDataURL('image/png');
     a.click();
   }
@@ -423,22 +374,16 @@ export function mountStudio() {
     if (recording && recorder) {
       recorder.stop();
       recording = false;
-      if (recBtn) {
-        recBtn.textContent = '🎥';
-        recBtn.classList.remove('recording');
-      }
+      if (recBtn) { recBtn.textContent = '🎥'; recBtn.classList.remove('recording'); }
       return;
     }
-
     if (typeof MediaRecorder === 'undefined' || !compCanvas.captureStream) {
       alert('Tu navegador no soporta MediaRecorder sobre Canvas.');
       return;
     }
     blitComposite();
     const stream = compCanvas.captureStream(60);
-    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-      ? 'video/webm;codecs=vp9'
-      : 'video/webm';
+    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
     recChunks = [];
     recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 18_000_000 });
     recorder.ondataavailable = e => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
@@ -446,28 +391,22 @@ export function mountStudio() {
       const blob = new Blob(recChunks, { type: mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.download = `voxel-studio-${state.view}.webm`;
+      a.download = `voxel-studio-v2-${state.view}-${state.cityId}.webm`;
       a.href = url;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     };
     recording = true;
     recStartMs = performance.now();
-    if (recBtn) {
-      recBtn.textContent = '⏹ 00s';
-      recBtn.classList.add('recording');
-    }
+    if (recBtn) { recBtn.textContent = '⏹ 00s'; recBtn.classList.add('recording'); }
     recorder.start(250);
   }
 
-  // Modo grabación automática por URL: ?view=reel&autorecord=15.5
   const autoRecSec = parseFloat(params.get('autorecord') || '0');
   if (autoRecSec > 0) {
     state.reelTime = 0;
-    state.reelShot = '';
     setTimeout(() => {
       state.reelTime = 0;
-      state.reelShot = '';
       toggleRecord();
       setTimeout(() => {
         if (recording) toggleRecord();
@@ -480,23 +419,24 @@ export function mountStudio() {
     state.time += dt;
     if (state.view === 'reel') state.reelTime += dt;
 
-    // Solo actualiza las escenas visibles en el frame actual para máxima fluidez
     ensureLayout();
-    const visibleIds = new Set();
-    for (let i = 0; i < slots.length; i++) {
-      const cfg = getSlotConfig(i);
-      if (cfg) visibleIds.add(cfg.sceneId);
-    }
-
-    for (const id of visibleIds) {
-      const sc = SCENE_MAP[id];
-      const w = state.view === 'reel' ? sc.meta.defaultWeather : resolveWeather(sc.meta);
-      instances[id].update(dt, state.demo || state.view === 'reel', w);
+    if (isCityView() && cityWorld) {
+      cityWorld.update(dt);
+    } else {
+      const visibleIds = new Set();
+      for (let i = 0; i < slots.length; i++) {
+        const cfg = getV1SlotConfig(i);
+        if (cfg) visibleIds.add(cfg.sceneId);
+      }
+      for (const id of visibleIds) {
+        const sc = SCENE_MAP[id];
+        instances[id].update(dt, state.demo, resolveWeather(sc.meta));
+      }
     }
     if (!skipRender) renderFrame();
   }
 
-  // Arrastre horizontal para girar la cámara isométrica 360°
+  // Arrastre para rotar 360° + rueda para zoom suave en modo ciudad
   let dragging = false, draggingMoved = false, dragStartX = 0, dragStartYaw = 0;
   stage.addEventListener('pointerdown', e => {
     if (e.target.closest('#bar')) return;
@@ -513,20 +453,27 @@ export function mountStudio() {
   });
   window.addEventListener('pointerup', () => { dragging = false; });
 
+  stage.addEventListener('wheel', e => {
+    if (state.view !== 'city') return;
+    e.preventDefault();
+    state.zoomBias = Math.max(0.42, Math.min(1.55, state.zoomBias * (e.deltaY > 0 ? 1.08 : 0.92)));
+  }, { passive: false });
+
   function syncUI() {
     document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
+    document.querySelectorAll('[data-assemble]').forEach(b => b.classList.toggle('active', b.dataset.assemble === state.assemble));
     document.querySelectorAll('[data-style]').forEach(b => b.classList.toggle('active', b.dataset.style === state.styleId));
     document.querySelectorAll('[data-weather]').forEach(b => b.classList.toggle('active', b.dataset.weather === state.weather));
 
-    const sel = document.getElementById('scene-select');
-    if (sel) sel.value = state.sceneId;
+    const grpCity = document.getElementById('grp-city');
+    const grpV1 = document.getElementById('grp-v1');
+    if (grpCity) grpCity.classList.toggle('hidden', !isCityView());
+    if (grpV1) grpV1.classList.toggle('hidden', isCityView());
 
-    const actionBtn = document.getElementById('btn-action');
-    if (actionBtn) {
-      const meta = SCENE_MAP[state.sceneId].meta;
-      actionBtn.textContent = state.view === 'gallery' ? '⚡ Todos' : '⚡ Acción';
-      actionBtn.title = meta.actionLabel;
-    }
+    const tileSel = document.getElementById('tile-select');
+    if (tileSel) tileSel.value = state.tileId;
+    const sceneSel = document.getElementById('scene-select');
+    if (sceneSel) sceneSel.value = state.sceneId;
 
     const orbitBtn = document.getElementById('btn-orbit');
     if (orbitBtn) orbitBtn.classList.toggle('active', state.orbit);
@@ -539,25 +486,52 @@ export function mountStudio() {
 
     const cleanLink = document.getElementById('btn-clean');
     if (cleanLink) {
-      cleanLink.href = `?clean=1&demo=1&view=${state.view}&scene=${state.sceneId}&style=${state.styleId}&weather=${state.weather}&res=${state.res}`;
+      cleanLink.href = `?clean=1&demo=1&view=${state.view}&city=${state.cityId}&tile=${state.tileId}&assemble=${state.assemble}&style=${state.styleId}&weather=${state.weather}&res=${state.res}`;
     }
   }
 
   document.querySelectorAll('[data-view]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.view = btn.dataset.view;
-      if (state.view === 'reel') { state.reelTime = 0; state.reelShot = ''; }
+      if (state.view === 'reel') state.reelTime = 0;
       syncUI();
       renderFrame();
     });
   });
 
+  document.querySelectorAll('[data-assemble]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.assemble = btn.dataset.assemble;
+      state.view = 'city';
+      state.zoomBias = 1.0;
+      if (state.assemble === 'single') state.tileId = 'sol';
+      else if (state.tileId === 'sol') state.tileId = 'all';
+      if (cityWorld) {
+        cityWorld.setAssembleMode(state.assemble);
+        cityWorld.setFocusTile(state.tileId);
+      }
+      syncUI();
+      renderFrame();
+    });
+  });
+
+  document.getElementById('tile-select')?.addEventListener('change', e => {
+    state.tileId = e.target.value;
+    state.view = 'city';
+    state.zoomBias = 1.0;
+    if (state.tileId !== 'all' && state.assemble === 'single' && state.tileId !== 'sol') {
+      state.assemble = 'assembled';
+      cityWorld?.setAssembleMode('assembled');
+    }
+    cityWorld?.setFocusTile(state.tileId);
+    syncUI();
+    renderFrame();
+  });
+
   document.getElementById('scene-select')?.addEventListener('change', e => {
     state.sceneId = e.target.value;
     state.styleId = SCENE_MAP[state.sceneId].meta.defaultStyle;
-    if (state.view === 'gallery' || state.view === 'quadA' || state.view === 'quadB' || state.view === 'reel') {
-      state.view = 'hero';
-    }
+    if (state.view !== 'styles') state.view = 'hero';
     syncUI();
     renderFrame();
   });
@@ -565,7 +539,8 @@ export function mountStudio() {
   document.querySelectorAll('[data-style]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.styleId = btn.dataset.style;
-      if (state.view !== 'hero') state.view = 'hero';
+      if (!isCityView() && state.view !== 'hero') state.view = 'hero';
+      if (state.view === 'reel') state.view = 'city';
       syncUI();
       renderFrame();
     });
@@ -579,8 +554,8 @@ export function mountStudio() {
     });
   });
 
-  document.getElementById('btn-rot-l')?.addEventListener('click', () => { state.yawOffset -= Math.PI * 0.5; });
-  document.getElementById('btn-rot-r')?.addEventListener('click', () => { state.yawOffset += Math.PI * 0.5; });
+  document.getElementById('btn-rot-l')?.addEventListener('click', () => { state.yawOffset -= Math.PI * 0.25; });
+  document.getElementById('btn-rot-r')?.addEventListener('click', () => { state.yawOffset += Math.PI * 0.25; });
   document.getElementById('btn-orbit')?.addEventListener('click', () => { state.orbit = !state.orbit; syncUI(); });
   document.getElementById('btn-res')?.addEventListener('click', () => {
     state.res = state.res === 'hd' ? 'retro' : 'hd';
@@ -588,11 +563,9 @@ export function mountStudio() {
     renderFrame();
   });
   document.getElementById('btn-action')?.addEventListener('click', () => {
-    if (state.view === 'gallery' || state.view === 'quadA' || state.view === 'quadB') {
-      SCENE_LIST.forEach(s => instances[s.meta.id].trigger());
-    } else {
-      instances[state.sceneId].trigger();
-    }
+    if (isCityView() && cityWorld) cityWorld.triggerAction();
+    else if (state.view === 'gallery') SCENE_LIST.forEach(s => instances[s.meta.id].trigger());
+    else instances[state.sceneId].trigger();
   });
   document.getElementById('btn-png')?.addEventListener('click', exportPNG);
   document.getElementById('btn-rec')?.addEventListener('click', toggleRecord);
@@ -600,34 +573,54 @@ export function mountStudio() {
   window.addEventListener('keydown', e => {
     if (e.key === ' ') {
       e.preventDefault();
-      if (state.view === 'gallery' || state.view === 'quadA' || state.view === 'quadB') {
-        SCENE_LIST.forEach(s => instances[s.meta.id].trigger());
-      } else {
-        instances[state.sceneId].trigger();
-      }
-    } else if (e.key >= '1' && e.key <= '8') {
-      const sc = SCENE_LIST[Number(e.key) - 1];
-      if (sc) {
-        state.sceneId = sc.meta.id;
-        state.styleId = sc.meta.defaultStyle;
-        state.view = 'hero';
-        syncUI();
-        renderFrame();
-      }
+      if (isCityView() && cityWorld) cityWorld.triggerAction();
+      else instances[state.sceneId].trigger();
     } else if (e.key === 'ArrowLeft') state.yawOffset -= Math.PI * 0.25;
     else if (e.key === 'ArrowRight') state.yawOffset += Math.PI * 0.25;
   });
 
-  // API determinista para automatización y grabación a 60 fps
+  // API determinista para captura de fotogramas 1920×1080 y grabación exacta a 60 fps
+  let pausedForCapture = false;
   window.__studio = {
     step,
     renderFrame,
-    setView(v) { state.view = v; state.reelTime = 0; state.reelShot = ''; syncUI(); renderFrame(); },
+    setPaused(p) { pausedForCapture = !!p; },
+    setView(v) { state.view = v; state.reelTime = 0; syncUI(); renderFrame(); },
+    setCity(id) { if (CITY_MAP[id]) { state.cityId = id; cityWorld?.loadCity(id); syncUI(); renderFrame(); } },
+    setTile(id) {
+      state.tileId = id || 'all';
+      if (cityWorld) {
+        cityWorld.setFocusTile(state.tileId);
+        // Saltar cámara inmediatamente al foco para capturas limpias
+        for (let k = 0; k < 45; k++) cityWorld.update(0.1);
+      }
+      syncUI();
+      renderFrame();
+    },
+    setAssemble(mode, instant = false) {
+      state.assemble = mode;
+      if (cityWorld) {
+        cityWorld.setAssembleMode(mode);
+        if (instant) {
+          cityWorld.assembleValue = mode === 'single' ? 0 : 1;
+          cityWorld.explodeGap = mode === 'exploded' ? 2.6 : 0;
+          for (let k = 0; k < 45; k++) cityWorld.update(0.1);
+        }
+      }
+      syncUI();
+      renderFrame();
+    },
+    setReelTime(sec) {
+      state.view = 'reel';
+      state.reelTime = sec;
+      state.time = sec;
+      renderFrame();
+    },
     setScene(id) { if (SCENE_MAP[id]) { state.sceneId = id; syncUI(); renderFrame(); } },
     setStyle(id) { if (STYLES[id]) { state.styleId = id; syncUI(); renderFrame(); } },
     setWeather(w) { state.weather = w; syncUI(); renderFrame(); },
     setYaw(rad) { state.yawOffset = rad; renderFrame(); },
-    trigger(id) { instances[id || state.sceneId]?.trigger(); },
+    trigger() { if (cityWorld) cityWorld.triggerAction(); else instances[state.sceneId]?.trigger(); },
     exportPNG,
     toggleRecord,
     captureFrameDataURL() { blitComposite(); return compCanvas.toDataURL('image/png'); },
@@ -639,9 +632,11 @@ export function mountStudio() {
 
   let last = performance.now();
   function loop(now) {
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    if (!pausedForCapture) {
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      step(dt);
+    }
     last = now;
-    step(dt);
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
