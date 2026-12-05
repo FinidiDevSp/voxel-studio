@@ -7,7 +7,7 @@
 
 import { VoxelCanvas } from './raster.js';
 import { ModularCityWorld } from './world.js';
-import { CITY_MAP } from './cities/madrid.js';
+import { CITY_LIST, CITY_MAP } from './cities/index.js';
 import { STYLES, STYLE_ORDER } from './styles.js';
 import * as plazaToros from './scenes/plaza-toros.js';
 import * as patioAndaluz from './scenes/patio-andaluz.js';
@@ -83,13 +83,32 @@ export function mountStudio() {
   let lastCityRender = null;
 
   function getCityPlaqueText() {
-    const city = CITY_MAP[state.cityId];
+    const activeCityId = (state.view === 'reel' && lastCityRender?.cityId) ? lastCityRender.cityId : state.cityId;
+    const city = CITY_MAP[activeCityId];
     if (!city) return 'MADRID';
     if (state.view === 'city' && state.tileId !== 'all') {
       const tDef = city.tiles.find(t => t.id === state.tileId);
       if (tDef) return `${city.name.toUpperCase()} · ${tDef.title.toUpperCase()}`;
     }
     return city.name.toUpperCase();
+  }
+
+  function populateTileSelect() {
+    const tileSel = document.getElementById('tile-select');
+    const city = CITY_MAP[state.cityId];
+    if (!tileSel || !city) return;
+    tileSel.innerHTML = '';
+    const optAll = document.createElement('option');
+    optAll.value = 'all';
+    optAll.textContent = `Todo ${city.name}`;
+    tileSel.appendChild(optAll);
+    for (const t of city.tiles) {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.title;
+      tileSel.appendChild(opt);
+    }
+    tileSel.value = city.tiles.some(t => t.id === state.tileId) ? state.tileId : 'all';
   }
 
   function drawCityPlaqueOnCtx(ctx, text) {
@@ -407,11 +426,11 @@ export function mountStudio() {
         compCtx.textAlign = 'center';
         compCtx.textBaseline = 'middle';
         compCtx.fillStyle = '#fff6ce';
-        compCtx.font = '700 54px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText('VOXEL STUDIO 2.0 · MADRID', 960, by + 78);
+        compCtx.font = '700 48px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+        compCtx.fillText('VOXEL STUDIO 2.1 · MADRID + BCN', 960, by + 78);
         compCtx.fillStyle = '#9cc4ff';
         compCtx.font = '600 28px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText('9 MODULAR TILES · PURE WEBGL2 PIXEL-ART · MIT', 960, by + 148);
+        compCtx.fillText('MODULAR CITIES · PURE WEBGL2 PIXEL-ART · MIT', 960, by + 148);
         compCtx.restore();
       }
     }
@@ -523,6 +542,7 @@ export function mountStudio() {
 
   function syncUI() {
     document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
+    document.querySelectorAll('[data-city]').forEach(b => b.classList.toggle('active', state.view === 'city' && b.dataset.city === state.cityId));
     document.querySelectorAll('[data-assemble]').forEach(b => b.classList.toggle('active', b.dataset.assemble === state.assemble));
     document.querySelectorAll('[data-style]').forEach(b => b.classList.toggle('active', b.dataset.style === state.styleId));
     document.querySelectorAll('[data-weather]').forEach(b => b.classList.toggle('active', b.dataset.weather === state.weather));
@@ -532,10 +552,12 @@ export function mountStudio() {
     if (grpCity) grpCity.classList.toggle('hidden', !isCityView());
     if (grpV1) grpV1.classList.toggle('hidden', isCityView());
 
-    const tileSel = document.getElementById('tile-select');
-    if (tileSel) tileSel.value = state.tileId;
+    populateTileSelect();
     const sceneSel = document.getElementById('scene-select');
     if (sceneSel) sceneSel.value = state.sceneId;
+
+    const singleBtn = document.querySelector('[data-assemble="single"]');
+    if (singleBtn) singleBtn.textContent = state.cityId === 'barcelona' ? 'Sagrada' : 'Km 0';
 
     const orbitBtn = document.getElementById('btn-orbit');
     if (orbitBtn) orbitBtn.classList.toggle('active', state.orbit);
@@ -561,13 +583,34 @@ export function mountStudio() {
     });
   });
 
+  document.querySelectorAll('[data-city]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.city;
+      if (!CITY_MAP[id]) return;
+      state.cityId = id;
+      state.view = 'city';
+      state.tileId = 'all';
+      state.assemble = 'assembled';
+      state.zoomBias = 1.0;
+      if (cityWorld) {
+        cityWorld.loadCity(id);
+        cityWorld.setAssembleMode('assembled');
+        cityWorld.setFocusTile('all');
+        cityWorld.assembleValue = 0.0; // dispara la animación de ensamblado al cambiar de ciudad!
+      }
+      syncUI();
+      renderFrame();
+    });
+  });
+
   document.querySelectorAll('[data-assemble]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.assemble = btn.dataset.assemble;
       state.view = 'city';
       state.zoomBias = 1.0;
-      if (state.assemble === 'single') state.tileId = 'sol';
-      else if (state.tileId === 'sol') state.tileId = 'all';
+      const centerId = cityWorld?.getCenterTileId() || 'sol';
+      if (state.assemble === 'single') state.tileId = centerId;
+      else if (state.tileId === centerId) state.tileId = 'all';
       if (cityWorld) {
         cityWorld.setAssembleMode(state.assemble);
         cityWorld.setFocusTile(state.tileId);
@@ -581,7 +624,8 @@ export function mountStudio() {
     state.tileId = e.target.value;
     state.view = 'city';
     state.zoomBias = 1.0;
-    if (state.tileId !== 'all' && state.assemble === 'single' && state.tileId !== 'sol') {
+    const centerId = cityWorld?.getCenterTileId() || 'sol';
+    if (state.tileId !== 'all' && state.assemble === 'single' && state.tileId !== centerId) {
       state.assemble = 'assembled';
       cityWorld?.setAssembleMode('assembled');
     }
@@ -648,7 +692,18 @@ export function mountStudio() {
     renderFrame,
     setPaused(p) { pausedForCapture = !!p; },
     setView(v) { state.view = v; state.reelTime = 0; syncUI(); renderFrame(); },
-    setCity(id) { if (CITY_MAP[id]) { state.cityId = id; cityWorld?.loadCity(id); syncUI(); renderFrame(); } },
+    setCity(id) {
+      if (CITY_MAP[id]) {
+        state.cityId = id;
+        state.tileId = 'all';
+        if (cityWorld) {
+          cityWorld.loadCity(id);
+          cityWorld.setFocusTile('all');
+        }
+        syncUI();
+        renderFrame();
+      }
+    },
     setTile(id) {
       state.tileId = id || 'all';
       if (cityWorld) {

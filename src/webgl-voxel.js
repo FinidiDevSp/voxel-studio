@@ -538,8 +538,9 @@ export class VoxelMeshBuilder {
       }
     };
 
-    if (type === 'bus') {
-      localBox(-0.88, -0.34, 0.08, 0.88, 0.34, 0.64, [42, 118, 212], MAT_ACTOR);
+    if (type === 'bus' || type === 'bcn-bus') {
+      const busCol = type === 'bcn-bus' ? [204, 44, 48] : [42, 118, 212];
+      localBox(-0.88, -0.34, 0.08, 0.88, 0.34, 0.64, busCol, MAT_ACTOR);
       localBox(-0.82, -0.35, 0.34, 0.82, 0.35, 0.56, [186, 224, 248], MAT_GLASS, 0.9);
       localBox(-0.84, -0.30, 0.64, 0.84, 0.30, 0.70, isSnow ? [242, 248, 255] : [238, 242, 248], MAT_ACTOR);
       localBox(0.86, -0.26, 0.16, 0.93, -0.14, 0.28, [255, 248, 202], MAT_EMISSIVE, 0.95);
@@ -550,9 +551,11 @@ export class VoxelMeshBuilder {
       return;
     }
 
-    const isTaxi = type === 'taxi';
-    const bodyRGB = isTaxi
+    const isMadTaxi = type === 'taxi';
+    const isBcnTaxi = type === 'bcn-taxi';
+    const bodyRGB = isMadTaxi
       ? [244, 242, 238]
+      : isBcnTaxi ? [34, 38, 46]
       : type === 'red' ? [198, 64, 58]
       : type === 'navy' ? [56, 82, 128]
       : type === 'ochre' ? [216, 166, 68]
@@ -563,8 +566,12 @@ export class VoxelMeshBuilder {
     localBox(-0.24, -0.24, 0.30, 0.22, 0.24, 0.48, [168, 212, 240], MAT_GLASS, 0.8);
     localBox(-0.22, -0.22, 0.47, 0.20, 0.22, 0.52, isSnow ? [242, 248, 255] : bodyRGB, MAT_ACTOR);
 
-    if (isTaxi) {
+    if (isMadTaxi) {
       localBox(-0.08, -0.295, 0.14, 0.14, 0.295, 0.27, [214, 42, 46], MAT_ACTOR);
+      localBox(-0.04, -0.09, 0.52, 0.06, 0.09, 0.59, [96, 244, 132], MAT_EMISSIVE, 0.78);
+    } else if (isBcnTaxi) {
+      // Puertas amarillas icónicas del taxi de Barcelona + piloto verde en el techo
+      localBox(-0.22, -0.295, 0.12, 0.22, 0.295, 0.30, [244, 202, 42], MAT_ACTOR);
       localBox(-0.04, -0.09, 0.52, 0.06, 0.09, 0.59, [96, 244, 132], MAT_EMISSIVE, 0.78);
     }
 
@@ -664,6 +671,27 @@ export class VoxelMeshBuilder {
     const p2x = x + 0.15 * cos, p2y = y + 0.15 * sin;
     this.box(p2x - 0.08, p2y - 0.08, z + 0.14 + bob, p2x + 0.08, p2y + 0.08, z + 0.32 + bob, [74, 146, 212], { mat: MAT_ACTOR, group: g });
     this.box(p2x - 0.06, p2y - 0.06, z + 0.32 + bob, p2x + 0.06, p2y + 0.06, z + 0.43 + bob, [240, 200, 168], { mat: MAT_ACTOR, group: g });
+  }
+
+  /**
+   * Velero mediterráneo animado para Port Vell y la Barceloneta.
+   */
+  sailboat(x, y, z, yaw, time, hullRGB = [238, 240, 244], sailRGB = [250, 246, 236]) {
+    const g = this.nextGroup();
+    const bob = Math.sin(time * 2.4 + x * 0.8) * 0.035;
+    this.box(x - 0.56, y - 0.22, z + bob, x + 0.56, y + 0.22, z + 0.20 + bob, hullRGB, {
+      mat: MAT_ACTOR, topColor: [186, 144, 98], rotZ: yaw, group: g,
+    });
+    // Mástil + vela blanca triangular/escalonada
+    this.box(x - 0.035, y - 0.035, z + 0.20 + bob, x + 0.035, y + 0.035, z + 1.48 + bob, [216, 218, 224], { mat: MAT_METAL, group: g });
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    for (let k = 0; k < 4; k++) {
+      const len = 0.44 - k * 0.09;
+      const sx = x - cos * (len * 0.45), sy = y - sin * (len * 0.45);
+      this.box(sx - len * 0.5, sy - 0.04, z + 0.38 + k * 0.26 + bob, sx + len * 0.5, sy + 0.04, z + 0.64 + k * 0.26 + bob, sailRGB, {
+        mat: MAT_ACTOR, rotZ: yaw, group: g,
+      });
+    }
   }
 
   getSlice() {

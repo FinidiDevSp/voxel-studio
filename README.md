@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🇪🇸 Voxel Studio 2.0 — Ciudades de España
+# 🇪🇸 Voxel Studio 2.1 — Ciudades de España
 
 ### Dioramas modulares ensamblables en pixel art 3D fino (WebGL2 nativo · 0 dependencias)
 
-**9 piezas de Madrid que encajan desde el Km 0 · Tráfico, tren y barcas en vivo · 0 librerías · 0 sprites · 0 build**
+**Madrid 3×3 + Barcelona 3×3 · 18 piezas animadas con clima reactivo y faros nocturnos · 0 librerías · 0 sprites · 0 build**
 
 [![Demo en vivo](https://img.shields.io/badge/Demo%20en%20vivo-GitHub%20Pages-16a34a?style=for-the-badge)](https://finididevsp.github.io/voxel-studio/)
 [![Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-c60b1e?style=for-the-badge)](README.md)
@@ -13,14 +13,16 @@
 [![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-f7df1e?style=flat-square&logo=javascript&logoColor=000)](src/webgl-voxel.js)
 [![WebGL2](https://img.shields.io/badge/Motor-WebGL2%20Nativo%20MRT-8b5cf6?style=flat-square)](#arquitectura-del-motor-v20)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencias-0-22c55e?style=flat-square)](#inicio-rápido)
-[![Modular City](https://img.shields.io/badge/Ciudad%2001-Madrid%203×3-f97316?style=flat-square)](#madrid-33--los-9-tiles-animados)
+[![Modular Cities](https://img.shields.io/badge/Ciudades-Madrid%20%2B%20Barcelona%203×3-f97316?style=flat-square)](#madrid-33--los-9-tiles-animados)
 [![License: MIT](https://img.shields.io/badge/Licencia-MIT-0ea5e9?style=flat-square)](LICENSE)
 
 <br>
 
-![Voxel Studio 2.0 — Madrid 3×3 al atardecer (Hora Dorada)](assets/madrid-tarde-3x3.png)
+![Voxel Studio 2.1 — Madrid 3×3 al atardecer (Hora Dorada)](assets/madrid-tarde-3x3.png)
 
-![Voxel Studio 2.0 — 9 piezas modulares de Madrid separadas en luz de día](assets/madrid-separado-dia.png)
+![Voxel Studio 2.1 — Barcelona 3×3 al atardecer (Hora Dorada)](assets/barcelona-tarde-3x3.png)
+
+![Voxel Studio 2.1 — 9 piezas modulares de Barcelona separadas en luz de día](assets/barcelona-separado-dia.png)
 
 *Capturas nativas `1920×1080` exportadas directamente desde el motor (`📷`) sin sprites ni librerías externas.*
 
@@ -37,6 +39,8 @@ La primera entrega de la serie es **Madrid (9 tiles)**, articulada desde la **Pu
 <div align="center">
 
 ![Madrid 3×3 de noche — Oficinas en Torres KIO, neones de Gran Vía, Cibeles y faros en el asfalto](assets/madrid-noche-3x3.png)
+
+![Barcelona 3×3 de noche — Torre Glòries LED, Font Màgica, Sagrada Familia y costa iluminada](assets/barcelona-noche-3x3.png)
 
 ![Madrid 3×3 nevado — Tejados, árboles y plazas con nieve y peatones con abrigo y gorro](assets/madrid-nieve-3x3.png)
 
@@ -61,6 +65,22 @@ Cada pieza mide `12×12` unidades de mundo y comparte conectores de avenida, ace
 | **SO `(-1, +1)`** | **Plaza Mayor** | Fachadas rojo bermellón, soportales porticados, chapiteles de pizarra, Felipe III y terrazas | Gente paseando por la plaza y luces cálidas bajo los arcos |
 | **Sur `(0, +1)`** | **Estación de Atocha** | Nave histórica abovedada en hierro y cristal, pabellones de ladrillo y palmeras interiores | Tren animado entrando y saliendo suavemente por las vías |
 | **SE `(+1, +1)`** | **Parque del Retiro** | Estanque turquesa, columnata semicircular de Alfonso XII, embarcadero y arboleda otoñal | 3 barquitas de remos navegando por el estanque y corredores |
+
+---
+
+## 🌊 Barcelona 3×3 — Los 9 tiles animados (`v2.1`)
+
+| Posición | Monumento | Detalle arquitectónico | Animación en vivo |
+|---|---|---|---|
+| **Centro `(0, 0)`** | **Sagrada Familia** | 4 torres con pináculos polícromos, estrella luminosa de María, vidrieras y estanque | Grúa amarilla en obra girando con bloque y visitantes |
+| **NO `(-1, -1)`** | **Park Güell** | Escalinata del Dragón, Sala Hipóstila, banco trencadís multicolor y casetas de Gaudí | Visitantes paseando por la terraza panorámica |
+| **Norte `(0, -1)`** | **Casa Batlló & Pedrera** | Tejado de escamas de dragón, balcones modernistas, piedra ondulada y chimeneas | Peatones y tráfico por el Passeig de Gràcia |
+| **NE `(+1, -1)`** | **Torre Glòries** | Silueta ojival acristalada + edificio de diseño y jardines urbanos | Bandas LED animadas (azul, magenta y violeta) de noche |
+| **Oeste `(-1, 0)`** | **Plaça d'Espanya & Font** | Rotonda centrada, Torres Venecianas de ladrillo rojo, Font Màgica y MNAC | Chorros multicolor y taxis negros/amarillos rodeando la rotonda |
+| **Este `(+1, 0)`** | **Arc de Triomf** | Arco neomudéjar en ladrillo rojo, escudo dorado y paseo de palmeras | Peatones cruzando bajo el arco hacia la Ciutadella |
+| **SO `(-1, +1)`** | **Las Ramblas & Colón** | Paseo arbolado con puestos de flores y columna de Colón centrada en su rotonda | Taxis negros/amarillos, autobús rojo y paseo central |
+| **Sur `(0, +1)`** | **Port Vell & Teleférico** | Mar Mediterráneo continuo, Rambla de Mar de madera y Torre de Jaume I | Cabina roja del teleférico cruzando por el aire y veleros |
+| **SE `(+1, +1)`** | **Barceloneta & Torre Vela** | Playa dorada con sombrillas, mar continuo, Torre de Sant Sebastià y silueta de vela | Veleros mediterráneos, paseo marítimo y luces nocturnas |
 
 ---
 

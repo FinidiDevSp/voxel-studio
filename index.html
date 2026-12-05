@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Voxel Studio 2.0 · Ciudades de España (Madrid 3×3 · WebGL2 Pixel-Art)</title>
+<title>Voxel Studio 2.1 · Ciudades de España (Madrid + Barcelona 3×3 · WebGL2 Pixel-Art)</title>
 <style>
   :root {
     --bar-bg: rgba(15, 19, 32, 0.95);
@@ -204,34 +204,22 @@
 <body>
   <header id="bar">
     <div class="brand">
-      VOXEL STUDIO <span class="ver">v2.0</span>
+      VOXEL STUDIO <span class="ver">v2.1</span>
       <small>Ciudades de España · WebGL2 Pixel-Art</small>
     </div>
     <div class="groups">
-      <div class="grp" title="Modo de vista">
-        <button class="btn" data-view="city">Madrid</button>
-        <button class="btn" data-view="reel">Reel</button>
+      <div class="grp" title="Ciudades y vistas">
+        <button class="btn" data-city="madrid">Madrid</button>
+        <button class="btn" data-city="barcelona">BCN</button>
+        <button class="btn" data-view="reel">Reel 30s</button>
         <button class="btn" data-view="gallery">v1</button>
-        <button class="btn" data-view="styles">1×4</button>
-        <button class="btn" data-view="hero">Hero</button>
       </div>
 
-      <div class="grp" id="grp-city" title="Ensamblado modular y monumentos de Madrid">
+      <div class="grp" id="grp-city" title="Ensamblado modular y monumentos">
         <button class="btn" data-assemble="assembled">3×3</button>
         <button class="btn" data-assemble="exploded">Separar</button>
         <button class="btn" data-assemble="single">Km 0</button>
-        <select id="tile-select" aria-label="Enfocar monumento de Madrid">
-          <option value="all">Todo Madrid</option>
-          <option value="sol">Puerta del Sol (Km 0)</option>
-          <option value="gran-via">Gran Vía & Metrópolis</option>
-          <option value="alcala-cibeles">Alcalá & Cibeles</option>
-          <option value="torres-kio">Torres KIO (Castellana)</option>
-          <option value="atocha">Estación de Atocha</option>
-          <option value="palacio-real">Palacio Real & Sabatini</option>
-          <option value="las-ventas">Las Ventas</option>
-          <option value="plaza-mayor">Plaza Mayor</option>
-          <option value="retiro">Parque del Retiro</option>
-        </select>
+        <select id="tile-select" aria-label="Enfocar monumento"></select>
       </div>
 
       <div class="grp hidden" id="grp-v1" title="Elegir diorama clásico v1 (teclas 1–8)">

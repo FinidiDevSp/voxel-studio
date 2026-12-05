@@ -1,11 +1,11 @@
 /**
- * Voxel Studio v2.0 — Orquestador de Ciudades Modulares (Ensamblado 3×3 tipo Carcassonne)
- * Gestiona el ensamblado/desmontado animado por ejes isométricos, cámara pan/zoom/órbita suave,
- * tráfico vivo entre tiles, transición de estilos en directo y modo Reel cinematográfico (19,5 s).
+ * Voxel Studio v2.1 — Orquestador de Ciudades Modulares (Madrid 3×3 + Barcelona 3×3)
+ * - Caché GPU de todas las ciudades para cambio instantáneo (0 ms) en vivo y en el Reel de 30 s
+ * - Ensamblado/desmontado animado por ejes isométricos, tráfico coherente y clima reactivo
  */
 
 import { VoxelMeshBuilder, WebGLVoxelEngine } from './webgl-voxel.js';
-import { CITY_MAP } from './cities/madrid.js';
+import { CITY_MAP } from './cities/index.js';
 import { STYLES } from './styles.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -19,21 +19,24 @@ const easeOutCubic = t => {
   return 1 - (1 - c) * (1 - c) * (1 - c);
 };
 
+export const REEL_DURATION = 30.0;
+
 export class ModularCityWorld {
   constructor(canvas, width = 960, height = 540) {
     this.engine = new WebGLVoxelEngine(canvas, width, height);
-    this.dynBuilder = new VoxelMeshBuilder(8192);
+    this.dynBuilder = new VoxelMeshBuilder(10240);
+    this.cityCache = new Map();
     this.city = null;
     this.tileMeshes = [];
     this.actionBoost = 0;
 
     // Estado interactivo de ensamblado y cámara
     this.assembleMode = 'assembled'; // 'single' | 'exploded' | 'assembled'
-    this.assembleValue = 1.0;        // 0 = solo Km 0, 1 = 3×3 ensamblado
-    this.explodeGap = 0.0;           // separación opcional tipo vista explosiva
-    this.focusTileId = 'all';        // 'all' | tile.id
+    this.assembleValue = 1.0;
+    this.explodeGap = 0.0;
+    this.focusTileId = 'all';
 
-    // Cámara suavizada con margen limpio para el rótulo inferior MADRID
+    // Cámara suavizada con margen limpio para el rótulo inferior
     this.camTarget = [0, 0, 1.35];
     this.camHalfH = 17.6;
     this.camPitch = 0.60;
@@ -41,21 +44,27 @@ export class ModularCityWorld {
     this.loadCity('madrid');
   }
 
-  loadCity(cityId) {
+  _getOrBuildCity(cityId) {
+    if (this.cityCache.has(cityId)) return this.cityCache.get(cityId);
     const city = CITY_MAP[cityId];
-    if (!city) return;
-    if (this.city && this.city.id === cityId) return;
-
-    for (const tm of this.tileMeshes) this.engine.disposeMesh(tm.mesh);
-    this.tileMeshes = [];
-    this.city = city;
-
+    if (!city) return null;
+    const tileMeshes = [];
     for (const def of city.tiles) {
       const builder = new VoxelMeshBuilder(4096);
       def.build(builder);
       const mesh = this.engine.uploadStaticMesh(builder);
-      this.tileMeshes.push({ def, mesh });
+      tileMeshes.push({ def, mesh });
     }
+    const entry = { city, tileMeshes };
+    this.cityCache.set(cityId, entry);
+    return entry;
+  }
+
+  loadCity(cityId) {
+    const entry = this._getOrBuildCity(cityId);
+    if (!entry) return;
+    this.city = entry.city;
+    this.tileMeshes = entry.tileMeshes;
   }
 
   resize(w, h) {
@@ -66,10 +75,15 @@ export class ModularCityWorld {
     this.actionBoost = 1.0;
   }
 
+  getCenterTileId() {
+    return this.city?.tiles[0]?.id || 'sol';
+  }
+
   setAssembleMode(mode) {
     this.assembleMode = mode;
-    if (mode === 'single') this.focusTileId = 'sol';
-    else if (this.focusTileId === 'sol' && mode === 'assembled') this.focusTileId = 'all';
+    const centerId = this.getCenterTileId();
+    if (mode === 'single') this.focusTileId = centerId;
+    else if (this.focusTileId === centerId && mode === 'assembled') this.focusTileId = 'all';
   }
 
   setFocusTile(tileId) {
@@ -85,7 +99,6 @@ export class ModularCityWorld {
     this.assembleValue = lerp(this.assembleValue, targetAssemble, k);
     this.explodeGap = lerp(this.explodeGap, targetGap, Math.min(1, dt * 4.5));
 
-    // Calcular cámara objetivo según foco
     let tx = 0, ty = 0, tz = 1.35, halfH = this.assembleMode === 'exploded' ? 20.2 : 17.6;
     if (this.focusTileId !== 'all' && this.city) {
       const tDef = this.city.tiles.find(t => t.id === this.focusTileId);
@@ -104,20 +117,15 @@ export class ModularCityWorld {
     this.camHalfH = lerp(this.camHalfH, halfH, ck);
   }
 
-  /**
-   * Calcula el desplazamiento 3D (ox, oy, oz) y visibilidad de cada tile según progreso de ensamblado [0..1].
-   */
-  _computeTileDraws(assembleProgress, gap) {
-    const S = this.city.tileSize;
+  _computeTileDraws(city, tileMeshes, assembleProgress, gap) {
+    const S = city.tileSize;
     const draws = [];
-    for (const tm of this.tileMeshes) {
+    for (const tm of tileMeshes) {
       const { col, row, order } = tm.def;
       if (order === 0) {
-        // Tile central (Puerta del Sol · Km 0): siempre anclado en el origen
         draws.push({ tm, visible: true, offset: [0, 0, 0], localProgress: 1 });
         continue;
       }
-      // Stagger escalonado: ejes cardinales (1..4) entran primero, esquinas (5..8) justo detrás
       const startP = 0.06 + (order - 1) * 0.085;
       const endP = startP + 0.34;
       const raw = clamp((assembleProgress - startP) / (endP - startP), 0, 1);
@@ -126,14 +134,12 @@ export class ModularCityWorld {
         continue;
       }
       const p = easeOutCubic(raw);
-      // Dirección radial de entrada a lo largo de los ejes isométricos
       const finalX = col * (S + gap);
       const finalY = row * (S + gap);
       const slideDist = 24.0 * (1 - p);
       const dirLen = Math.hypot(col, row) || 1;
       const ox = finalX + (col / dirLen) * slideDist;
       const oy = finalY + (row / dirLen) * slideDist;
-      // Sutil elevación al deslizar + encaje limpio en z=0
       const oz = Math.sin(p * Math.PI) * 1.15 * (1 - p * 0.55);
       draws.push({ tm, visible: true, offset: [ox, oy, oz], localProgress: p });
     }
@@ -141,137 +147,126 @@ export class ModularCityWorld {
   }
 
   /**
-   * Coreografía cinematográfica del Modo Reel (19,5 s en bucle, optimizada para X 1080p 60 fps).
+   * Coreografía cinematográfica del Modo Reel Dual-Ciudad (30,0 s exactos: Madrid 3×3 + Barcelona 3×3).
    */
   getReelState(reelTime) {
-    const t = reelTime % 19.5;
+    const t = reelTime % REEL_DURATION;
     const baseYaw = Math.PI * 0.25;
 
-    // 0.0 - 1.2s: Primer plano del Km 0 (Puerta del Sol) solo, con peatones y reloj brillando
+    /* ==================== ACTO 1: MADRID 3×3 (0.0 – 12.8s) ==================== */
     if (t < 1.2) {
       const u = smoothstep(t / 1.2);
       return {
-        assemble: 0.0,
-        gap: 0.0,
-        styleId: 'hora-dorada',
-        weather: 'clear',
-        target: [0, -0.4, 1.9],
-        halfH: lerp(6.8, 7.6, u),
-        yaw: baseYaw - 0.10 + u * 0.10,
-        pitch: 0.58,
-        caption: null,
-        endCard: false,
+        cityId: 'madrid', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
+        target: [0, -0.4, 1.9], halfH: lerp(6.8, 7.6, u), yaw: baseYaw - 0.08 + u * 0.08, pitch: 0.58,
+        caption: null, endCard: false,
       };
     }
-
-    // 1.2 - 5.0s: GANCHO VIRAL — La cámara se aleja mientras las otras 8 piezas de Madrid entran y encajan!
-    if (t < 5.0) {
-      const u = (t - 1.2) / 3.8;
+    if (t < 4.8) {
+      const u = (t - 1.2) / 3.6;
       const eu = smoothstep(u);
       return {
-        assemble: clamp(u * 1.06, 0, 1),
-        gap: 0.0,
-        styleId: 'hora-dorada',
-        weather: 'clear',
-        target: [0, lerp(-0.4, 0.1, eu), lerp(1.9, 1.35, eu)],
-        halfH: lerp(7.6, 17.6, eu),
-        yaw: baseYaw + Math.sin(eu * Math.PI) * 0.08,
-        pitch: lerp(0.58, 0.60, eu),
-        caption: null,
-        endCard: false,
+        cityId: 'madrid', assemble: clamp(u * 1.06, 0, 1), gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
+        target: [0, lerp(-0.4, 0.1, eu), lerp(1.9, 1.35, eu)], halfH: lerp(7.6, 17.6, eu),
+        yaw: baseYaw + Math.sin(eu * Math.PI) * 0.07, pitch: lerp(0.58, 0.60, eu),
+        caption: null, endCard: false,
       };
     }
-
-    // 5.0 - 8.2s: Paneo cercano en día luminoso por Gran Vía → Sol → Cibeles centrada y Puerta de Alcalá
-    if (t < 8.2) {
-      const u = (t - 5.0) / 3.2;
+    if (t < 7.6) {
+      const u = (t - 4.8) / 2.8;
       const eu = smoothstep(u);
       return {
-        assemble: 1.0,
-        gap: 0.0,
-        styleId: 'sol-agosto',
-        weather: 'clear',
-        target: [lerp(-10.5, 11.5, eu), lerp(1.0, 1.2, eu), 1.8],
-        halfH: lerp(8.8, 7.8, Math.sin(eu * Math.PI)),
-        yaw: baseYaw - 0.12 + eu * 0.24,
-        pitch: 0.57,
-        caption: '9 MODULAR TILES · COHERENT LIVE TRAFFIC',
-        endCard: false,
+        cityId: 'madrid', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', weather: 'clear',
+        target: [lerp(-9.5, 11.2, eu), lerp(1.2, 1.4, eu), 1.7], halfH: lerp(8.6, 7.8, Math.sin(eu * Math.PI)),
+        yaw: baseYaw - 0.10 + eu * 0.20, pitch: 0.57,
+        caption: 'MADRID 3×3 · COHERENT LIVE TRAFFIC', endCard: false,
       };
     }
-
-    // 8.2 - 10.7s: LLUVIA en Plaza Mayor y Atocha — asfalto mojado, paraguas 3D coloridos y tren saliendo!
-    if (t < 10.7) {
-      const u = (t - 8.2) / 2.5;
+    if (t < 10.1) {
+      const u = (t - 7.6) / 2.5;
       const eu = smoothstep(u);
       return {
-        assemble: 1.0,
-        gap: 0.0,
-        styleId: 'sol-agosto',
-        weather: 'rain',
-        target: [lerp(-10.2, 0.4, eu), lerp(10.6, 10.8, eu), 1.6],
-        halfH: lerp(7.4, 8.0, eu),
-        yaw: baseYaw + 0.10 - eu * 0.14,
-        pitch: 0.57,
-        caption: 'LIVE RAIN · WET STREETS & 3D UMBRELLAS',
-        endCard: false,
+        cityId: 'madrid', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', weather: 'rain',
+        target: [lerp(-10.0, 0.5, eu), lerp(10.6, 10.6, eu), 1.6], halfH: lerp(7.4, 8.0, eu),
+        yaw: baseYaw + 0.08 - eu * 0.14, pitch: 0.57,
+        caption: 'DYNAMIC RAIN · WET STREETS & 3D UMBRELLAS', endCard: false,
       };
     }
-
-    // 10.7 - 13.2s: NIEVE en Madrid — tejados/árboles nevados y peatones con abrigo y gorro!
-    if (t < 13.2) {
-      const u = (t - 10.7) / 2.5;
+    if (t < 12.8) {
+      const u = (t - 10.1) / 2.7;
       const eu = smoothstep(u);
       return {
-        assemble: 1.0,
-        gap: 0.0,
-        styleId: 'hora-dorada',
-        weather: 'snow',
-        target: [lerp(10.6, 0.2, eu), lerp(10.4, 0.4, eu), 1.7],
-        halfH: lerp(8.2, 9.4, eu),
-        yaw: baseYaw - 0.04 + eu * 0.10,
-        pitch: 0.58,
-        caption: 'WINTER SNOW · SNOWY ROOFS & COATS',
-        endCard: false,
+        cityId: 'madrid', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', weather: 'clear',
+        target: [lerp(0.0, 2.2, eu), lerp(0.5, 0.2, eu), 1.6], halfH: lerp(8.8, 12.8, eu),
+        yaw: baseYaw - 0.06 + eu * 0.26, pitch: 0.59,
+        caption: 'NIGHT HEADLIGHTS · 64 3D LIGHTS', endCard: false,
       };
     }
 
-    // 13.2 - 17.3s: NOCHE en Madrid — órbita 3D suave con faros reales iluminando el asfalto y 64 luces!
-    if (t < 17.3) {
-      const u = (t - 13.2) / 4.1;
+    /* ==================== ACTO 2: BARCELONA 3×3 (12.8 – 30.0s) ==================== */
+    if (t < 14.0) {
+      const u = smoothstep((t - 12.8) / 1.2);
+      return {
+        cityId: 'barcelona', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
+        target: [-0.3, -0.6, 2.4], halfH: lerp(7.2, 7.9, u), yaw: baseYaw + 0.08 - u * 0.08, pitch: 0.58,
+        caption: null, endCard: false,
+      };
+    }
+    if (t < 17.8) {
+      const u = (t - 14.0) / 3.8;
       const eu = smoothstep(u);
       return {
-        assemble: 1.0,
-        gap: 0.0,
-        styleId: 'noche-verbena',
-        weather: 'clear',
-        target: [0, 0, 1.35],
-        halfH: lerp(17.0, 17.8, eu),
-        yaw: baseYaw - 0.08 + eu * (Math.PI * 0.58),
-        pitch: 0.60,
-        caption: 'NIGHT HEADLIGHTS · 64 3D LIGHTS · 0 LIBRARIES',
-        endCard: false,
+        cityId: 'barcelona', assemble: clamp(u * 1.06, 0, 1), gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
+        target: [lerp(-0.3, 0.0, eu), lerp(-0.6, 0.1, eu), lerp(2.4, 1.35, eu)], halfH: lerp(7.9, 17.6, eu),
+        yaw: baseYaw - Math.sin(eu * Math.PI) * 0.07, pitch: lerp(0.58, 0.60, eu),
+        caption: null, endCard: false,
+      };
+    }
+    if (t < 21.0) {
+      const u = (t - 17.8) / 3.2;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'barcelona', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', weather: 'clear',
+        target: [lerp(10.5, -10.2, eu), lerp(11.4, 9.8, eu), 1.6], halfH: lerp(8.4, 7.8, Math.sin(eu * Math.PI)),
+        yaw: baseYaw - 0.10 + eu * 0.22, pitch: 0.57,
+        caption: 'BARCELONA 3×3 · MEDITERRANEAN COAST & CABLE CAR', endCard: false,
+      };
+    }
+    if (t < 23.4) {
+      const u = (t - 21.0) / 2.4;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'barcelona', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', weather: 'snow',
+        target: [lerp(-9.0, 0.2, eu), lerp(-8.5, -1.2, eu), 1.9], halfH: lerp(8.2, 9.8, eu),
+        yaw: baseYaw + 0.08 - eu * 0.14, pitch: 0.58,
+        caption: 'WINTER SNOW · ADAPTIVE ROOFS & COATS', endCard: false,
+      };
+    }
+    if (t < 27.6) {
+      const u = (t - 23.4) / 4.2;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'barcelona', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', weather: 'clear',
+        target: [0, 0, 1.35], halfH: lerp(17.0, 17.8, eu),
+        yaw: baseYaw - 0.08 + eu * (Math.PI * 0.58), pitch: 0.60,
+        caption: 'PURE WEBGL2 PIXEL-ART · 0 LIBRARIES', endCard: false,
       };
     }
 
-    // 17.3 - 19.5s: Desmontado elegante volviendo al Km 0 + tarjeta final limpia
-    const u = (t - 17.3) / 2.2;
+    // 27.6 - 30.0s: Desmontado final + tarjeta limpia de cierre con las 2 ciudades
+    const u = (t - 27.6) / 2.4;
     const eu = smoothstep(u);
     return {
-      assemble: 1.0 - eu,
-      gap: 0.0,
-      styleId: 'hora-dorada',
-      weather: 'clear',
-      target: [0, lerp(0, -0.4, eu), lerp(1.85, 1.9, eu)],
-      halfH: lerp(17.4, 14.5, eu),
-      yaw: baseYaw + 0.50 * (1 - eu),
-      pitch: 0.60,
-      caption: null,
-      endCard: t >= 17.85,
+      cityId: 'barcelona', assemble: 1.0 - eu, gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
+      target: [0, lerp(0, -0.5, eu), lerp(1.35, 2.2, eu)], halfH: lerp(17.8, 14.2, eu),
+      yaw: baseYaw + 0.50 * (1 - eu), pitch: 0.60,
+      caption: null, endCard: t >= 28.1,
     };
   }
 
   render({ time, reelMode = false, reelTime = 0, styleId = 'hora-dorada', weather = 'clear', yawOffset = 0, orbit = false, demo = true }) {
+    let activeCity = this.city;
+    let activeMeshes = this.tileMeshes;
     let assemble = this.assembleValue;
     let gap = this.explodeGap;
     let activeStyleId = styleId;
@@ -284,6 +279,11 @@ export class ModularCityWorld {
 
     if (reelMode) {
       reelMeta = this.getReelState(reelTime);
+      const entry = this._getOrBuildCity(reelMeta.cityId);
+      if (entry) {
+        activeCity = entry.city;
+        activeMeshes = entry.tileMeshes;
+      }
       assemble = reelMeta.assemble;
       gap = reelMeta.gap;
       activeStyleId = reelMeta.styleId;
@@ -295,10 +295,9 @@ export class ModularCityWorld {
     }
 
     const theme = STYLES[activeStyleId] || STYLES['hora-dorada'];
-    const draws = this._computeTileDraws(assemble, gap);
+    const draws = this._computeTileDraws(activeCity, activeMeshes, assemble, gap);
     const env = { weather: activeWeather, nightFactor: theme.nightFactor };
 
-    // Construir malla dinámica del frame (vehículos con faros, peatones con paraguas/abrigo, tren, barcas, Cibeles)
     this.dynBuilder.reset();
     const staticDraws = [];
     for (const d of draws) {
@@ -308,9 +307,8 @@ export class ModularCityWorld {
       }
     }
 
-    // Tráfico continuo coherente cruzando entre tiles cuando Madrid está ensamblado y sin separación
-    if (gap < 0.25 && this.city.animateCrossTile) {
-      this.city.animateCrossTile(this.dynBuilder, time, assemble, env);
+    if (gap < 0.25 && activeCity.animateCrossTile) {
+      activeCity.animateCrossTile(this.dynBuilder, time, assemble, env);
     }
 
     this.engine.render({
@@ -322,6 +320,6 @@ export class ModularCityWorld {
       dynamicBuilder: this.dynBuilder,
     });
 
-    return { theme, styleId: activeStyleId, reelMeta };
+    return { theme, styleId: activeStyleId, cityId: activeCity.id, reelMeta };
   }
 }
