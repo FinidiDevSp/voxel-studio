@@ -506,11 +506,16 @@ export class VoxelMeshBuilder {
   }
 
   /**
-   * Coche / Taxi madrileño (blanco con franja roja diagonal) / Autobús urbano azul con faros y pilotos.
+   * Coche / Taxi madrileño (blanco con franja roja diagonal) / Autobús urbano azul con faros,
+   * haces de luz reales de noche y nieve sutil en el techo cuando nieva.
    */
-  vehicle(x, y, z, yaw, type = 'taxi') {
+  vehicle(x, y, z, yaw, type = 'taxi', opts = {}) {
     const g = this.nextGroup();
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const night = opts.nightFactor ?? 0;
+    const isSnow = opts.weather === 'snow';
+    const withHeadlightPoint = !!opts.emitLight;
+
     const localBox = (lx0, ly0, lz0, lx1, ly1, lz1, col, mat = MAT_ACTOR, param = 0) => {
       const cx = (lx0 + lx1) * 0.5, cy = (ly0 + ly1) * 0.5;
       const hx = (lx1 - lx0) * 0.5, hy = (ly1 - ly0) * 0.5;
@@ -519,16 +524,29 @@ export class VoxelMeshBuilder {
       this.box(wx - hx, wy - hy, z + lz0, wx + hx, wy + hy, z + lz1, col, { mat, param, group: g, rotZ: yaw });
     };
 
+    const addHeadlightBeams = (frontX, halfW) => {
+      if (night <= 0.30) return;
+      const inten = Math.min(1.0, (night - 0.25) * 1.32);
+      // Dos haces de luz finos y cónicos proyectados delante de los faros sobre el asfalto
+      localBox(frontX + 0.04, -halfW - 0.03, 0.015, frontX + 0.78, -halfW + 0.12, 0.06, [255, 240, 178], MAT_EMISSIVE, 0.34 * inten);
+      localBox(frontX + 0.04, halfW - 0.12, 0.015, frontX + 0.78, halfW + 0.03, 0.06, [255, 240, 178], MAT_EMISSIVE, 0.34 * inten);
+      localBox(frontX + 0.74, -halfW - 0.10, 0.012, frontX + 1.42, halfW + 0.10, 0.04, [255, 234, 162], MAT_EMISSIVE, 0.18 * inten);
+      if (withHeadlightPoint) {
+        const lx = x + (frontX + 1.15) * cos;
+        const ly = y + (frontX + 1.15) * sin;
+        this.addLight(lx, ly, z + 0.34, 3.6, [255, 236, 176], 0.95 * inten);
+      }
+    };
+
     if (type === 'bus') {
-      // Autobús urbano azul EMT estilo voxel
       localBox(-0.88, -0.34, 0.08, 0.88, 0.34, 0.64, [42, 118, 212], MAT_ACTOR);
       localBox(-0.82, -0.35, 0.34, 0.82, 0.35, 0.56, [186, 224, 248], MAT_GLASS, 0.9);
-      localBox(-0.84, -0.30, 0.64, 0.84, 0.30, 0.70, [238, 242, 248], MAT_ACTOR);
-      // Faros delanteros y traseros
-      localBox(0.86, -0.26, 0.16, 0.92, -0.14, 0.27, [255, 246, 198], MAT_EMISSIVE, 0.85);
-      localBox(0.86, 0.14, 0.16, 0.92, 0.26, 0.27, [255, 246, 198], MAT_EMISSIVE, 0.85);
-      localBox(-0.92, -0.26, 0.16, -0.86, -0.14, 0.27, [242, 58, 52], MAT_EMISSIVE, 0.75);
-      localBox(-0.92, 0.14, 0.16, -0.86, 0.26, 0.27, [242, 58, 52], MAT_EMISSIVE, 0.75);
+      localBox(-0.84, -0.30, 0.64, 0.84, 0.30, 0.70, isSnow ? [242, 248, 255] : [238, 242, 248], MAT_ACTOR);
+      localBox(0.86, -0.26, 0.16, 0.93, -0.14, 0.28, [255, 248, 202], MAT_EMISSIVE, 0.95);
+      localBox(0.86, 0.14, 0.16, 0.93, 0.26, 0.28, [255, 248, 202], MAT_EMISSIVE, 0.95);
+      localBox(-0.93, -0.26, 0.16, -0.86, -0.14, 0.28, [242, 54, 48], MAT_EMISSIVE, 0.82);
+      localBox(-0.93, 0.14, 0.16, -0.86, 0.26, 0.28, [242, 54, 48], MAT_EMISSIVE, 0.82);
+      addHeadlightBeams(0.92, 0.22);
       return;
     }
 
@@ -540,53 +558,94 @@ export class VoxelMeshBuilder {
       : type === 'ochre' ? [216, 166, 68]
       : [152, 162, 174];
 
-    // Ruedas y bajos oscuros
     localBox(-0.46, -0.26, 0.02, 0.46, 0.26, 0.14, [38, 42, 48], MAT_ACTOR);
-    // Carrocería
     localBox(-0.50, -0.28, 0.10, 0.50, 0.28, 0.30, bodyRGB, MAT_ACTOR);
-    // Cabina acristalada
     localBox(-0.24, -0.24, 0.30, 0.22, 0.24, 0.48, [168, 212, 240], MAT_GLASS, 0.8);
-    localBox(-0.22, -0.22, 0.47, 0.20, 0.22, 0.51, bodyRGB, MAT_ACTOR);
+    localBox(-0.22, -0.22, 0.47, 0.20, 0.22, 0.52, isSnow ? [242, 248, 255] : bodyRGB, MAT_ACTOR);
 
     if (isTaxi) {
-      // Franja roja característica del taxi de Madrid en las puertas + piloto verde en el techo
       localBox(-0.08, -0.295, 0.14, 0.14, 0.295, 0.27, [214, 42, 46], MAT_ACTOR);
-      localBox(-0.04, -0.09, 0.51, 0.06, 0.09, 0.58, [96, 244, 132], MAT_EMISSIVE, 0.7);
+      localBox(-0.04, -0.09, 0.52, 0.06, 0.09, 0.59, [96, 244, 132], MAT_EMISSIVE, 0.78);
     }
 
-    // Faros y pilotos
-    localBox(0.48, -0.22, 0.15, 0.53, -0.11, 0.24, [255, 244, 188], MAT_EMISSIVE, 0.9);
-    localBox(0.48, 0.11, 0.15, 0.53, 0.22, 0.24, [255, 244, 188], MAT_EMISSIVE, 0.9);
-    localBox(-0.53, -0.22, 0.15, -0.48, -0.11, 0.24, [238, 52, 48], MAT_EMISSIVE, 0.75);
-    localBox(-0.53, 0.11, 0.15, -0.48, 0.22, 0.24, [238, 52, 48], MAT_EMISSIVE, 0.75);
+    localBox(0.48, -0.23, 0.15, 0.54, -0.11, 0.25, [255, 246, 192], MAT_EMISSIVE, 0.96);
+    localBox(0.48, 0.11, 0.15, 0.54, 0.23, 0.25, [255, 246, 192], MAT_EMISSIVE, 0.96);
+    localBox(-0.54, -0.23, 0.15, -0.48, -0.11, 0.25, [238, 48, 46], MAT_EMISSIVE, 0.82);
+    localBox(-0.54, 0.11, 0.15, -0.48, 0.23, 0.25, [238, 48, 46], MAT_EMISSIVE, 0.82);
+    addHeadlightBeams(0.53, 0.18);
   }
 
   /**
-   * Peatón voxel animado con piernas y brazos oscilando al caminar.
+   * Peatón voxel animado adaptado al clima:
+   * - Sol: ropa ligera colorida
+   * - Lluvia: chubasquero + paraguas 3D abierto de colores
+   * - Nieve: abrigo largo de invierno + bufanda + gorro de lana con pompón
    */
-  pedestrian(x, y, z, yaw, phase, coatRGB, pantsRGB = [56, 64, 84], hairRGB = [62, 44, 34]) {
+  pedestrian(x, y, z, yaw, phase, coatRGB, pantsRGB = [56, 64, 84], hairRGB = [62, 44, 34], weather = 'clear') {
     const g = this.nextGroup();
     const swing = Math.sin(phase) * 0.09;
     const bob = Math.abs(Math.sin(phase)) * 0.04;
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     const P = (f, r) => [x + f * cos - r * sin, y + f * sin + r * cos];
 
+    const isSnow = weather === 'snow';
+    const isRain = weather === 'rain' || weather === 'storm';
+
     const [l1x, l1y] = P(swing, -0.06);
     const [l2x, l2y] = P(-swing, 0.06);
-    this.box(l1x - 0.045, l1y - 0.045, z, l1x + 0.045, l1y + 0.045, z + 0.22, pantsRGB, { mat: MAT_ACTOR, group: g });
-    this.box(l2x - 0.045, l2y - 0.045, z, l2x + 0.045, l2y + 0.045, z + 0.22, pantsRGB, { mat: MAT_ACTOR, group: g });
+    const legCol = isSnow ? [42, 46, 58] : pantsRGB;
+    this.box(l1x - 0.045, l1y - 0.045, z, l1x + 0.045, l1y + 0.045, z + 0.22, legCol, { mat: MAT_ACTOR, group: g });
+    this.box(l2x - 0.045, l2y - 0.045, z, l2x + 0.045, l2y + 0.045, z + 0.22, legCol, { mat: MAT_ACTOR, group: g });
 
-    // Torso
-    this.box(x - 0.10, y - 0.10, z + 0.21 + bob, x + 0.10, y + 0.10, z + 0.48 + bob, coatRGB, {
+    // Torso (más abrigado y largo si nieva)
+    const torsoCol = isSnow
+      ? [Math.round(coatRGB[0] * 0.72), Math.round(coatRGB[1] * 0.72), Math.round(coatRGB[2] * 0.78)]
+      : coatRGB;
+    const torsoW = isSnow ? 0.12 : 0.10;
+    const torsoZ0 = isSnow ? 0.15 : 0.21;
+    this.box(x - torsoW, y - torsoW, z + torsoZ0 + bob, x + torsoW, y + torsoW, z + 0.49 + bob, torsoCol, {
       mat: MAT_ACTOR, group: g, rotZ: yaw,
     });
-    // Cabeza + pelo
-    this.box(x - 0.08, y - 0.08, z + 0.48 + bob, x + 0.08, y + 0.08, z + 0.63 + bob, [238, 198, 166], {
+
+    // Bufanda cálida en invierno
+    if (isSnow) {
+      const scarfCol = (coatRGB[0] > 160) ? [242, 236, 220] : [214, 62, 58];
+      this.box(x - 0.115, y - 0.115, z + 0.44 + bob, x + 0.115, y + 0.115, z + 0.51 + bob, scarfCol, {
+        mat: MAT_ACTOR, group: g, rotZ: yaw,
+      });
+    }
+
+    // Cabeza
+    this.box(x - 0.08, y - 0.08, z + 0.49 + bob, x + 0.08, y + 0.08, z + 0.64 + bob, [238, 198, 166], {
       mat: MAT_ACTOR, group: g, rotZ: yaw,
     });
-    this.box(x - 0.085, y - 0.085, z + 0.59 + bob, x + 0.085, y + 0.085, z + 0.66 + bob, hairRGB, {
-      mat: MAT_ACTOR, group: g, rotZ: yaw,
-    });
+
+    if (isSnow) {
+      // Gorro de lana + pompón blanco
+      const hatCol = (coatRGB[2] > 150) ? [228, 76, 68] : [58, 118, 188];
+      this.box(x - 0.095, y - 0.095, z + 0.60 + bob, x + 0.095, y + 0.095, z + 0.72 + bob, hatCol, {
+        mat: MAT_ACTOR, group: g, rotZ: yaw,
+      });
+      this.box(x - 0.045, y - 0.045, z + 0.72 + bob, x + 0.045, y + 0.045, z + 0.79 + bob, [246, 248, 252], {
+        mat: MAT_ACTOR, group: g,
+      });
+    } else {
+      this.box(x - 0.085, y - 0.085, z + 0.60 + bob, x + 0.085, y + 0.085, z + 0.67 + bob, hairRGB, {
+        mat: MAT_ACTOR, group: g, rotZ: yaw,
+      });
+    }
+
+    // Paraguas 3D colorido abierto cuando llueve
+    if (isRain) {
+      const umbColors = [
+        [226, 62, 58], [244, 194, 52], [58, 138, 218],
+        [72, 174, 108], [234, 112, 162], [240, 236, 224],
+      ];
+      const uCol = umbColors[((coatRGB[0] + coatRGB[1]) | 0) % umbColors.length];
+      const [ux, uy] = P(0.04, 0.09);
+      this.box(ux - 0.02, uy - 0.02, z + 0.36 + bob, ux + 0.02, uy + 0.02, z + 0.84 + bob, [48, 52, 60], { mat: MAT_METAL, group: g });
+      this.pyramid(ux, uy, z + 0.78 + bob, z + 0.98 + bob, 0.30, 0.30, uCol, { mat: MAT_ACTOR, group: g });
+    }
   }
 
   /**
@@ -701,10 +760,12 @@ uniform float uShadowStrength;
 uniform float uLightBoost;
 uniform float uEmissiveGlow;
 uniform float uNightFactor;
+uniform float uSnowAmount;
+uniform float uRainAmount;
 
 uniform int uLightCount;
-uniform vec4 uLightPosRad[44];
-uniform vec4 uLightColInt[44];
+uniform vec4 uLightPosRad[64];
+uniform vec4 uLightColInt[64];
 
 float bayer4(vec2 p) {
   int x = int(mod(p.x, 4.0));
@@ -844,6 +905,32 @@ void main() {
     return;
   }
 
+  // 1b. Clima dinámico real sobre la arquitectura (nieve acumulada en tejados/árboles/plazas o asfalto mojado con reflejos)
+  if (uSnowAmount > 0.05 && mat != 5 && mat != 4 && mat != 8) {
+    float upMask = smoothstep(0.50, 0.78, n.z);
+    if (upMask > 0.01) {
+      float patchNoise = hash21(floor(vWorldPos.xy * 2.2));
+      // Las calzadas conservan rodadas oscuras limpias de coches; tejados, árboles y plazas se cubren de nieve
+      float snowCover = (mat == 3)
+        ? upMask * uSnowAmount * 0.28 * step(0.55, patchNoise)
+        : (mat == 2 || mat == 6)
+          ? upMask * uSnowAmount * 0.94
+          : upMask * uSnowAmount * (0.72 + 0.22 * patchNoise);
+      if (snowCover > 0.12 && (snowCover > 0.75 || bv < snowCover)) {
+        vec3 snowRGB = vec3(0.92, 0.96, 1.00);
+        albedo = mix(albedo, snowRGB, clamp(snowCover * 1.15, 0.0, 0.94));
+      }
+    }
+  } else if (uRainAmount > 0.05 && n.z > 0.75 && (mat == 3 || mat == 0 || mat == 2)) {
+    // Superficies mojadas más oscuras + pequeños charcos brillantes
+    float puddle = hash21(floor(vWorldPos.xy * 1.8));
+    albedo *= mix(1.0, 0.80, uRainAmount);
+    if (puddle > 0.72 && bv < 0.65) {
+      float shimmer = 0.5 + 0.5 * sin(uTime * 4.5 + vWorldPos.x * 3.0 + vWorldPos.y * 3.0);
+      albedo = mix(albedo, vec3(0.70, 0.82, 0.96), 0.26 * shimmer * uRainAmount);
+    }
+  }
+
   // 2. Iluminación direccional cuantizada con desplazamiento tonal (warm lights / cool shadows)
   float ndl = max(0.0, dot(n, uSunDir));
   float shadow = sampleShadow(vLightPos, n, bv);
@@ -868,10 +955,10 @@ void main() {
     col *= mix(vec3(1.0), uCastShadowMul, uShadowStrength * 0.72);
   }
 
-  // 3. Luces puntuales dinámicas 3D (farolas, neones, Cibeles, ventanas, faros)
+  // 3. Luces puntuales dinámicas 3D (farolas, neones, Cibeles, ventanas y faros de coches en movimiento)
   if (uLightBoost > 0.03 && uLightCount > 0) {
     vec3 accLight = vec3(0.0);
-    for (int i = 0; i < 44; i++) {
+    for (int i = 0; i < 64; i++) {
       if (i >= uLightCount) break;
       vec3 lp = uLightPosRad[i].xyz;
       float rad = uLightPosRad[i].w;
@@ -882,9 +969,11 @@ void main() {
       float att = 1.0 - dist / rad;
       att *= att;
       float wrap = max(0.28, dot(n, diff / max(dist, 0.001)) * 0.65 + 0.45);
-      float qAtt = floor((att * wrap * uLightColInt[i].w * uLightBoost + (bv - 0.5) * 0.08) * 6.0) / 6.0;
+      // En lluvia el asfalto mojado refleja con más fuerza farolas y faros
+      float wetBoost = (uRainAmount > 0.1 && (mat == 3 || mat == 0) && n.z > 0.7) ? 1.38 : 1.0;
+      float qAtt = floor((att * wrap * uLightColInt[i].w * uLightBoost * wetBoost + (bv - 0.5) * 0.08) * 6.0) / 6.0;
       if (qAtt > 0.0) {
-        accLight += uLightColInt[i].rgb * qAtt * 0.58;
+        accLight += uLightColInt[i].rgb * qAtt * 0.60;
       }
     }
     col += accLight * (0.55 + 0.45 * albedo);
@@ -1252,8 +1341,8 @@ export class WebGLVoxelEngine {
       'uVP', 'uLightVP', 'uTileOffset', 'uTime', 'uCamForward', 'uShadowMap',
       'uSunDir', 'uAmbient', 'uDiffuse', 'uShadowTint', 'uShadowShift',
       'uHighlightTint', 'uHighlightShift', 'uCastShadowMul', 'uShadowStrength',
-      'uLightBoost', 'uEmissiveGlow', 'uNightFactor', 'uLightCount',
-      'uLightPosRad', 'uLightColInt',
+      'uLightBoost', 'uEmissiveGlow', 'uNightFactor', 'uSnowAmount', 'uRainAmount',
+      'uLightCount', 'uLightPosRad', 'uLightColInt',
     ]);
     this.uPost = this._getUniforms(this.postProg, [
       'uColorTex', 'uNormalTex', 'uMetaTex', 'uRes', 'uTime',
@@ -1274,8 +1363,8 @@ export class WebGLVoxelEngine {
     this._setupAttribs();
     gl.bindVertexArray(null);
 
-    this.lightPosRadBuf = new Float32Array(44 * 4);
-    this.lightColIntBuf = new Float32Array(44 * 4);
+    this.lightPosRadBuf = new Float32Array(64 * 4);
+    this.lightColIntBuf = new Float32Array(64 * 4);
   }
 
   _compileShader(type, src) {
@@ -1443,10 +1532,10 @@ export class WebGLVoxelEngine {
       gl.bufferData(gl.ARRAY_BUFFER, dynamicBuilder.getSlice(), gl.DYNAMIC_DRAW);
     }
 
-    // Recopilar luces visibles (hasta 44) con offsets aplicados
+    // Recopilar luces visibles (hasta 64, dando prioridad primero a los faros dinámicos y monumentos)
     let lightCount = 0;
     const pushLight = (x, y, z, r, rgb, inten) => {
-      if (lightCount >= 44) return;
+      if (lightCount >= 64) return;
       const o = lightCount * 4;
       this.lightPosRadBuf[o] = x;
       this.lightPosRadBuf[o + 1] = y;
@@ -1459,16 +1548,16 @@ export class WebGLVoxelEngine {
       lightCount++;
     };
 
+    if (dynamicBuilder) {
+      for (const L of dynamicBuilder.lights) {
+        pushLight(L.x, L.y, L.z, L.radius, L.rgb, L.intensity);
+      }
+    }
     for (const d of staticDraws) {
       if (!d.visible || !d.mesh?.lights) continue;
       const [ox, oy, oz] = d.offset;
       for (const L of d.mesh.lights) {
         pushLight(L.x + ox, L.y + oy, L.z + oz, L.radius, L.rgb, L.intensity);
-      }
-    }
-    if (dynamicBuilder) {
-      for (const L of dynamicBuilder.lights) {
-        pushLight(L.x, L.y, L.z, L.radius, L.rgb, L.intensity);
       }
     }
     for (const L of extraLights) {
@@ -1528,6 +1617,8 @@ export class WebGLVoxelEngine {
     gl.uniform1f(this.uGeom.uLightBoost, theme.lightBoost);
     gl.uniform1f(this.uGeom.uEmissiveGlow, theme.emissiveGlow);
     gl.uniform1f(this.uGeom.uNightFactor, theme.nightFactor);
+    gl.uniform1f(this.uGeom.uSnowAmount, weather === 'snow' ? 1.0 : 0.0);
+    gl.uniform1f(this.uGeom.uRainAmount, (weather === 'rain' || weather === 'storm') ? 1.0 : 0.0);
 
     gl.uniform1i(this.uGeom.uLightCount, lightCount);
     if (lightCount > 0) {

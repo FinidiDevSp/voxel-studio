@@ -33,9 +33,9 @@ export class ModularCityWorld {
     this.explodeGap = 0.0;           // separación opcional tipo vista explosiva
     this.focusTileId = 'all';        // 'all' | tile.id
 
-    // Cámara suavizada con margen limpio en 16:9 (Palacio Real y Retiro sin cortes)
-    this.camTarget = [0, 0, 1.9];
-    this.camHalfH = 17.2;
+    // Cámara suavizada con margen limpio para el rótulo inferior MADRID
+    this.camTarget = [0, 0, 1.35];
+    this.camHalfH = 17.6;
     this.camPitch = 0.60;
 
     this.loadCity('madrid');
@@ -86,7 +86,7 @@ export class ModularCityWorld {
     this.explodeGap = lerp(this.explodeGap, targetGap, Math.min(1, dt * 4.5));
 
     // Calcular cámara objetivo según foco
-    let tx = 0, ty = 0, tz = 1.9, halfH = this.assembleMode === 'exploded' ? 19.8 : 17.2;
+    let tx = 0, ty = 0, tz = 1.35, halfH = this.assembleMode === 'exploded' ? 20.2 : 17.6;
     if (this.focusTileId !== 'all' && this.city) {
       const tDef = this.city.tiles.find(t => t.id === this.focusTileId);
       if (tDef) {
@@ -147,9 +147,9 @@ export class ModularCityWorld {
     const t = reelTime % 19.5;
     const baseYaw = Math.PI * 0.25;
 
-    // 0.0 - 1.3s: Primer plano del Km 0 (Puerta del Sol) solo, con peatones y reloj brillando
-    if (t < 1.3) {
-      const u = smoothstep(t / 1.3);
+    // 0.0 - 1.2s: Primer plano del Km 0 (Puerta del Sol) solo, con peatones y reloj brillando
+    if (t < 1.2) {
+      const u = smoothstep(t / 1.2);
       return {
         assemble: 0.0,
         gap: 0.0,
@@ -164,17 +164,17 @@ export class ModularCityWorld {
       };
     }
 
-    // 1.3 - 5.3s: GANCHO VIRAL — La cámara se aleja mientras las otras 8 piezas de Madrid entran y encajan!
-    if (t < 5.3) {
-      const u = (t - 1.3) / 4.0;
+    // 1.2 - 5.0s: GANCHO VIRAL — La cámara se aleja mientras las otras 8 piezas de Madrid entran y encajan!
+    if (t < 5.0) {
+      const u = (t - 1.2) / 3.8;
       const eu = smoothstep(u);
       return {
         assemble: clamp(u * 1.06, 0, 1),
         gap: 0.0,
         styleId: 'hora-dorada',
         weather: 'clear',
-        target: [0, lerp(-0.4, 0.1, eu), lerp(1.9, 1.85, eu)],
-        halfH: lerp(7.6, 17.2, eu),
+        target: [0, lerp(-0.4, 0.1, eu), lerp(1.9, 1.35, eu)],
+        halfH: lerp(7.6, 17.6, eu),
         yaw: baseYaw + Math.sin(eu * Math.PI) * 0.08,
         pitch: lerp(0.58, 0.60, eu),
         caption: null,
@@ -182,56 +182,74 @@ export class ModularCityWorld {
       };
     }
 
-    // 5.3 - 9.2s: Paneo cercano en día luminoso por Gran Vía → Sol → Puerta de Alcalá & Cibeles
-    if (t < 9.2) {
-      const u = (t - 5.3) / 3.9;
+    // 5.0 - 8.2s: Paneo cercano en día luminoso por Gran Vía → Sol → Cibeles centrada y Puerta de Alcalá
+    if (t < 8.2) {
+      const u = (t - 5.0) / 3.2;
       const eu = smoothstep(u);
       return {
         assemble: 1.0,
         gap: 0.0,
         styleId: 'sol-agosto',
         weather: 'clear',
-        target: [lerp(-11.5, 11.2, eu), lerp(0.6, 0.4, eu), 1.8],
-        halfH: lerp(9.2, 8.2, Math.sin(eu * Math.PI)),
-        yaw: baseYaw - 0.14 + eu * 0.28,
+        target: [lerp(-10.5, 11.5, eu), lerp(1.0, 1.2, eu), 1.8],
+        halfH: lerp(8.8, 7.8, Math.sin(eu * Math.PI)),
+        yaw: baseYaw - 0.12 + eu * 0.24,
         pitch: 0.57,
-        caption: 'MADRID · 9 MODULAR TILES · LIVE TRAFFIC',
+        caption: '9 MODULAR TILES · COHERENT LIVE TRAFFIC',
         endCard: false,
       };
     }
 
-    // 9.2 - 13.4s: Vuelo sobre Plaza Mayor → Atocha (tren) → Retiro (barquitas) al anochecer
-    if (t < 13.4) {
-      const u = (t - 9.2) / 4.2;
+    // 8.2 - 10.7s: LLUVIA en Plaza Mayor y Atocha — asfalto mojado, paraguas 3D coloridos y tren saliendo!
+    if (t < 10.7) {
+      const u = (t - 8.2) / 2.5;
       const eu = smoothstep(u);
       return {
         assemble: 1.0,
         gap: 0.0,
-        styleId: u < 0.35 ? 'hora-dorada' : 'noche-verbena',
-        weather: 'clear',
-        target: [lerp(-10.5, 11.0, eu), lerp(11.0, 11.2, eu), 1.5],
-        halfH: lerp(8.6, 9.2, eu),
-        yaw: baseYaw + 0.14 - eu * 0.24,
-        pitch: 0.58,
-        caption: 'REAL-TIME SHADOWS, LIGHTS & PIXEL BLOOM',
+        styleId: 'sol-agosto',
+        weather: 'rain',
+        target: [lerp(-10.2, 0.4, eu), lerp(10.6, 10.8, eu), 1.6],
+        halfH: lerp(7.4, 8.0, eu),
+        yaw: baseYaw + 0.10 - eu * 0.14,
+        pitch: 0.57,
+        caption: 'LIVE RAIN · WET STREETS & 3D UMBRELLAS',
         endCard: false,
       };
     }
 
-    // 13.4 - 17.3s: Órbita suave 3D alrededor de todo Madrid iluminado de noche
+    // 10.7 - 13.2s: NIEVE en Madrid — tejados/árboles nevados y peatones con abrigo y gorro!
+    if (t < 13.2) {
+      const u = (t - 10.7) / 2.5;
+      const eu = smoothstep(u);
+      return {
+        assemble: 1.0,
+        gap: 0.0,
+        styleId: 'hora-dorada',
+        weather: 'snow',
+        target: [lerp(10.6, 0.2, eu), lerp(10.4, 0.4, eu), 1.7],
+        halfH: lerp(8.2, 9.4, eu),
+        yaw: baseYaw - 0.04 + eu * 0.10,
+        pitch: 0.58,
+        caption: 'WINTER SNOW · SNOWY ROOFS & COATS',
+        endCard: false,
+      };
+    }
+
+    // 13.2 - 17.3s: NOCHE en Madrid — órbita 3D suave con faros reales iluminando el asfalto y 64 luces!
     if (t < 17.3) {
-      const u = (t - 13.4) / 3.9;
+      const u = (t - 13.2) / 4.1;
       const eu = smoothstep(u);
       return {
         assemble: 1.0,
         gap: 0.0,
         styleId: 'noche-verbena',
         weather: 'clear',
-        target: [0, 0, 1.85],
-        halfH: lerp(16.8, 17.6, eu),
-        yaw: baseYaw - 0.10 + eu * (Math.PI * 0.58),
+        target: [0, 0, 1.35],
+        halfH: lerp(17.0, 17.8, eu),
+        yaw: baseYaw - 0.08 + eu * (Math.PI * 0.58),
         pitch: 0.60,
-        caption: 'PURE WEBGL2 PIXEL-ART · 0 LIBRARIES',
+        caption: 'NIGHT HEADLIGHTS · 64 3D LIGHTS · 0 LIBRARIES',
         endCard: false,
       };
     }
@@ -245,8 +263,8 @@ export class ModularCityWorld {
       styleId: 'hora-dorada',
       weather: 'clear',
       target: [0, lerp(0, -0.4, eu), lerp(1.85, 1.9, eu)],
-      halfH: lerp(17.6, 14.5, eu),
-      yaw: baseYaw + 0.48 * (1 - eu),
+      halfH: lerp(17.4, 14.5, eu),
+      yaw: baseYaw + 0.50 * (1 - eu),
       pitch: 0.60,
       caption: null,
       endCard: t >= 17.85,
@@ -278,20 +296,21 @@ export class ModularCityWorld {
 
     const theme = STYLES[activeStyleId] || STYLES['hora-dorada'];
     const draws = this._computeTileDraws(assemble, gap);
+    const env = { weather: activeWeather, nightFactor: theme.nightFactor };
 
-    // Construir malla dinámica del frame (vehículos, peatones, tren de Atocha, barcas del Retiro, chorros de Cibeles)
+    // Construir malla dinámica del frame (vehículos con faros, peatones con paraguas/abrigo, tren, barcas, Cibeles)
     this.dynBuilder.reset();
     const staticDraws = [];
     for (const d of draws) {
       staticDraws.push({ mesh: d.tm.mesh, offset: d.offset, visible: d.visible });
       if (d.visible && d.tm.def.anim) {
-        d.tm.def.anim(this.dynBuilder, d.offset[0], d.offset[1], d.offset[2], time, this.actionBoost);
+        d.tm.def.anim(this.dynBuilder, d.offset[0], d.offset[1], d.offset[2], time, this.actionBoost, env);
       }
     }
 
-    // Tráfico continuo cruzando entre tiles cuando Madrid está ensamblado y sin separación
+    // Tráfico continuo coherente cruzando entre tiles cuando Madrid está ensamblado y sin separación
     if (gap < 0.25 && this.city.animateCrossTile) {
-      this.city.animateCrossTile(this.dynBuilder, time, assemble);
+      this.city.animateCrossTile(this.dynBuilder, time, assemble, env);
     }
 
     this.engine.render({

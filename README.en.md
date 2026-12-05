@@ -36,9 +36,11 @@ Episode #1 is **Madrid (9 tiles)**, radiating outward from **Puerta del Sol (Km 
 
 <div align="center">
 
-![Madrid 3×3 at night — Lit office windows on Torres KIO, Gran Vía neons, Cibeles & Retiro](assets/madrid-noche-3x3.png)
+![Madrid 3×3 at night — Lit office windows on Torres KIO, Gran Vía neons, Cibeles & car headlights](assets/madrid-noche-3x3.png)
 
-![Fine pixel-art close-up of Puerta del Sol, Metrópolis, Cibeles & Atocha](assets/madrid-sol-detalle.png)
+![Madrid 3×3 in winter snow — Snowy roofs, trees, plazas and pedestrians in coats & wool hats](assets/madrid-nieve-3x3.png)
+
+![Fine pixel-art night close-up of Puerta del Sol, taxi headlight beams, Metro, Metrópolis & Cibeles](assets/madrid-sol-detalle.png)
 
 </div>
 
@@ -67,7 +69,9 @@ Episode #1 is **Madrid (9 tiles)**, radiating outward from **Puerta del Sol (Km 
   - **Real `2048×2048` directional shadow map:** buildings, arches, trees, and leaning towers cast crisp 3D shadows across streets and neighboring tiles with Bayer-dithered edges.
   - **3-buffer MRT pixel-art post-pass:** 1px sunlit architectural bevels on top edges, 1px tinted ink outlines from 16-bit depth & normals, contact AO, warm/cool hue-shifted cel shading, and Bayer 4×4 emissive bloom.
   - **Procedural world-space materials:** brick courses, slate roofs, granite slabs, rippled water with specular glints, and curtain-wall glass with individually lit night office windows.
-  - **Up to 44 live 3D point lights** + 4 live atmospheres (`Sol de Agosto`, `Hora Dorada`, `Noche de Verbena`, `CRT Ámbar`) + weather (`Clear`, `Rain`, `Snow`).
+  - **Up to 64 live 3D point lights** (streetlamps, landmarks, and **live vehicle/train headlight beams** lighting up the asphalt at night) + 4 live atmospheres (`Sol de Agosto`, `Hora Dorada`, `Noche de Verbena`, `CRT Ámbar`).
+  - **Dynamic weather affecting the world (`Clear`, `Rain`, `Snow`):** snow accumulates on roofs, trees and plazas while pedestrians wear coats, scarves and wool hats; rain creates wet reflective asphalt and gives pedestrians colorful 3D umbrellas.
+  - **Pixel-aligned `· MADRID ·` museum brass plaque** + coherent traffic curving cleanly around centered Cibeles roundabout, Castellana T-junction, and Sol–Atocha shuttle.
 - **Modular city framework (`src/world.js` + `src/cities/`):** built to expand with upcoming Spanish cities (`v2.1 Barcelona`, `v2.2 Seville`, `v2.3 Valencia`, `v2.4 Bilbao`…), plus built-in 19.5s cinematic `Reel` mode and one-click `1920×1080` PNG (`📷`) / 60 fps WebM (`🎥`) export.
 - **Classic v1 software rasterizer preserved (`src/raster.js` + `src/scenes/`):** all 8 original Spain dioramas remain available under `v1`, `1×4`, and `Hero`.
 

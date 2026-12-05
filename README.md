@@ -36,9 +36,11 @@ La primera entrega de la serie es **Madrid (9 tiles)**, articulada desde la **Pu
 
 <div align="center">
 
-![Madrid 3×3 de noche — Oficinas en Torres KIO, neones de Gran Vía, Cibeles y Retiro](assets/madrid-noche-3x3.png)
+![Madrid 3×3 de noche — Oficinas en Torres KIO, neones de Gran Vía, Cibeles y faros en el asfalto](assets/madrid-noche-3x3.png)
 
-![Detalle fino de píxel en Puerta del Sol, Metrópolis, Cibeles y Atocha](assets/madrid-sol-detalle.png)
+![Madrid 3×3 nevado — Tejados, árboles y plazas con nieve y peatones con abrigo y gorro](assets/madrid-nieve-3x3.png)
+
+![Detalle fino de píxel nocturno en Puerta del Sol, faros de taxis, Metro, Metrópolis y Cibeles](assets/madrid-sol-detalle.png)
 
 </div>
 
@@ -69,7 +71,9 @@ Cada pieza mide `12×12` unidades de mundo y comparte conectores de avenida, ace
   - **Mapa de sombras reales `2048×2048`:** los edificios, arcos, árboles y torres proyectan sombras 3D reales sobre calles, plazas y edificios vecinos con borde dithered Bayer.
   - **Pipeline MRT de 3 buffers + post-proceso pixel art:** genera biseles luminosos de 1 px en aristas superiores, contornos tintados de 1 px por profundidad/normales, AO de contacto, cel-shading con desplazamiento tonal cálido/frío y bloom pixelado Bayer 4×4.
   - **Materiales procedurales en espacio mundo:** ladrillo madrileño, pizarra, granito, agua animada con destellos y muro cortina con oficinas encendidas aleatoriamente al caer la noche.
-  - **Hasta 44 luces puntuales 3D en tiempo real** + 4 atmósferas (`Sol de Agosto`, `Hora Dorada`, `Noche de Verbena`, `CRT Ámbar`) + clima (`Sol`, `Lluvia`, `Nieve`).
+  - **Hasta 64 luces puntuales 3D en tiempo real** (farolas, monumentos y **haces de faros dinámicos** en coches, autobuses y tren al anochecer) + 4 atmósferas (`Sol de Agosto`, `Hora Dorada`, `Noche de Verbena`, `CRT Ámbar`).
+  - **Clima dinámico real en la escena (`Sol`, `Lluvia`, `Nieve`):** la nieve cubre tejados, árboles y plazas mientras los peatones llevan abrigo, bufanda y gorro de lana; la lluvia oscurece y da reflejos al asfalto y abre paraguas 3D coloridos sobre la gente.
+  - **Placa frontal de museo `· MADRID ·`** alineada al píxel (inmune a rotación 360°) + tráfico coherente rodeando Cibeles centrada, girando en T en la Castellana y enlazando Sol–Atocha sin colisiones.
 - **Orquestador modular de ciudades (`src/world.js` + `src/cities/`):**
   - Diseñado para ir incorporando nuevas ciudades de España en próximas versiones (`v2.1 Barcelona`, `v2.2 Sevilla`, `v2.3 Valencia`, `v2.4 Bilbao`…).
   - Incluye modo **`Reel`** cinematográfico de 19,5 s y exportación directa en un clic a **PNG `1920×1080`** (`📷`) y **WebM `1920×1080` a 60 fps** (`🎥`).

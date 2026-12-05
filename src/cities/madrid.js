@@ -112,11 +112,11 @@ function buildSol(b) {
   b.box(ox - 0.10, oy - 0.30, 1.52, ox + 0.44, oy + 0.30, 2.02, [68, 88, 66], { mat: MAT_METAL, group: gOso });
   b.box(ox + 0.18, oy + 0.24, 1.68, ox + 0.30, oy + 0.34, 1.80, [216, 56, 52], { mat: MAT_ACTOR, group: gOso });
 
-  // BOCA DE METRO DE SOL (templete de cristal curvado + entrada iluminada)
+  // BOCA DE METRO DE SOL (templete de cristal translúcido curvado + entrada iluminada interior)
   const gMetro = b.nextGroup();
   const mx = -3.85, my = -0.35;
   b.box(mx - 0.95, my - 0.65, 0.06, mx + 0.95, my + 0.65, 0.28, [166, 170, 178], { mat: MAT_METAL, group: gMetro });
-  b.dome(mx, my, 0.28, 0.92, 0.78, 12, 4, [152, 206, 236], { mat: MAT_GLASS, param: 0.15, group: gMetro });
+  b.dome(mx, my, 0.28, 0.92, 0.78, 12, 4, [132, 188, 224], { mat: MAT_CURTAIN_GLASS, param: 0.76, group: gMetro });
   b.box(mx - 0.52, my + 0.45, 0.14, mx + 0.52, my + 0.68, 0.74, [255, 224, 154], { mat: MAT_EMISSIVE, param: 0.72, group: gMetro });
   // Tótem romboidal estilizado de metro (sin marcas comerciales)
   b.box(mx + 1.05, my + 0.32, 0.06, mx + 1.15, my + 0.42, 1.65, [62, 70, 82], { mat: MAT_METAL, group: gMetro });
@@ -145,7 +145,8 @@ function buildSol(b) {
   b.tree(-4.8, 4.6, 0.08, 0.88, 'park', 2);
 }
 
-function animSol(dyn, ox, oy, oz, t, boost) {
+function animSol(dyn, ox, oy, oz, t, boost, env) {
+  const weather = env?.weather || 'clear';
   // Bola dorada del reloj (sube y destella cuando se activa Acción / campanadas)
   const chime = boost > 0.05 ? Math.sin(t * 14) * 0.5 + 0.5 : 0;
   const ballZ = 7.05 - Math.min(1, boost) * 0.25;
@@ -159,13 +160,13 @@ function animSol(dyn, ox, oy, oz, t, boost) {
   dyn.box(ox + hx - 0.04, oy - 1.33, oz + 4.28 + hz - 0.04, ox + hx + 0.04, oy - 1.24, oz + 4.28 + hz + 0.04, [26, 28, 36], { mat: MAT_ACTOR, group: 211 });
   dyn.box(ox - 0.035, oy - 1.33, oz + 4.28, ox + 0.035, oy - 1.25, oz + 4.54, [26, 28, 36], { mat: MAT_ACTOR, group: 211 });
 
-  // Peatones paseando por la Puerta del Sol
+  // Peatones paseando por la zona peatonal de la Puerta del Sol (siempre en acera, nunca en calzada)
   for (let i = 0; i < 9; i++) {
-    const u = ((t * (0.24 + (i % 3) * 0.06) + i * 0.37) % 1);
+    const u = ((t * (0.20 + (i % 3) * 0.05) + i * 0.37) % 1);
     const dir = i % 2 === 0 ? 1 : -1;
-    const px = -4.2 + (dir > 0 ? u : 1 - u) * 8.4;
-    const py = -0.9 + Math.sin(u * Math.PI * 2 + i) * 0.85 + (i % 3) * 0.35;
-    dyn.pedestrian(ox + px, oy + py, oz + 0.07, dir > 0 ? 0 : Math.PI, t * 7.5 + i * 2.1, COATS[i % COATS.length]);
+    const px = -3.8 + (dir > 0 ? u : 1 - u) * 7.6;
+    const py = -1.05 + (i % 3) * 0.48 + Math.sin(u * Math.PI * 2 + i) * 0.18;
+    dyn.pedestrian(ox + px, oy + py, oz + 0.07, dir > 0 ? 0 : Math.PI, t * 7.2 + i * 2.1, COATS[i % COATS.length], undefined, undefined, weather);
   }
 }
 
@@ -249,14 +250,15 @@ function buildGranVia(b) {
   b.tree(0.0, 4.4, 0.0, 0.82, 'park', 5);
 }
 
-function animGranVia(dyn, ox, oy, oz, t) {
-  // Peatones por las aceras de Gran Vía
+function animGranVia(dyn, ox, oy, oz, t, _boost, env) {
+  const weather = env?.weather || 'clear';
+  // Peatones por las aceras de Gran Vía (adaptados a lluvia/nieve)
   for (let i = 0; i < 6; i++) {
-    const u = ((t * 0.22 + i * 0.19) % 1);
+    const u = ((t * 0.20 + i * 0.19) % 1);
     const dir = i % 2 === 0 ? 1 : -1;
     const px = -5.0 + (dir > 0 ? u : 1 - u) * 10.0;
-    const py = i < 3 ? 0.35 : 3.45;
-    dyn.pedestrian(ox + px, oy + py, oz + 0.04, dir > 0 ? 0 : Math.PI, t * 7.2 + i * 1.9, COATS[(i + 2) % COATS.length]);
+    const py = i < 3 ? 0.38 : 3.46;
+    dyn.pedestrian(ox + px, oy + py, oz + 0.04, dir > 0 ? 0 : Math.PI, t * 7.0 + i * 1.9, COATS[(i + 2) % COATS.length], undefined, undefined, weather);
   }
   // Rótulo luminoso superior animado en el cine
   const blink = Math.sin(t * 5.0) > -0.2 ? 1.0 : 0.35;
@@ -271,37 +273,38 @@ function animGranVia(dyn, ox, oy, oz, t) {
 function buildAlcalaCibeles(b) {
   b.baseSlab(6.0, 1.15, [202, 198, 188], [142, 136, 128], [90, 82, 74]);
 
-  // Calzada entrando desde Sol (-X) hacia la glorieta de Cibeles y rodeando la Puerta de Alcalá
-  b.roadSegment(-6.0, 0.9, -2.5, 3.1, 'x', { crosswalkStart: true });
-  b.roadSegment(2.5, 0.9, 6.0, 3.1, 'x');
-  // Rotonda circular de asfalto en el centro
-  b.cylinder(0.0, 2.0, 0.0, 0.032, 3.35, 3.35, 22, [72, 76, 84], { mat: MAT_ROAD, group: 252 });
+  // Calzada entrando desde Sol (-X) hacia la glorieta de Cibeles y saliendo hacia Alcalá (+X)
+  b.roadSegment(-6.0, 0.9, -2.7, 3.1, 'x', { crosswalkStart: true });
+  b.roadSegment(2.7, 0.9, 6.0, 3.1, 'x', { crosswalkEnd: true });
+  // Rotonda circular de asfalto CENTRADA exactamente en (0.0, 2.0) con anillo exterior de granito
+  b.cylinder(0.0, 2.0, 0.0, 0.05, 3.60, 3.60, 24, [184, 180, 172], { mat: MAT_STONE, group: 253 });
+  b.cylinder(0.0, 2.0, 0.0, 0.062, 3.42, 3.42, 24, [72, 76, 84], { mat: MAT_ROAD, group: 252 });
 
-  // FUENTE DE CIBELES (borde circular de piedra hueco + agua turquesa visible por encima!)
+  // FUENTE DE CIBELES CENTRADA exactamente en el centro de la rotonda (0.0, 2.0)!
   const gCib = b.nextGroup();
-  const cx = -1.25, cy = 2.0;
-  b.cylinder(cx, cy, 0.03, 0.22, 1.98, 1.98, 18, [218, 212, 200], { mat: MAT_STONE, group: gCib });
-  b.cylinder(cx, cy, 0.22, 0.36, 1.98, 1.98, 18, [224, 218, 206], { mat: MAT_STONE, noTop: true, doubleSided: true, group: gCib });
-  // Agua turquesa por encima del fondo del pilón (z = 0.27)
-  b.cylinder(cx, cy, 0.22, 0.29, 1.84, 1.84, 18, [44, 162, 204], { mat: MAT_WATER, group: gCib });
+  const cx = 0.0, cy = 2.0;
+  b.cylinder(cx, cy, 0.05, 0.22, 1.82, 1.82, 20, [218, 212, 200], { mat: MAT_STONE, group: gCib });
+  b.cylinder(cx, cy, 0.22, 0.36, 1.82, 1.82, 20, [224, 218, 206], { mat: MAT_STONE, noTop: true, doubleSided: true, group: gCib });
+  // Agua turquesa por encima del fondo del pilón (z = 0.29)
+  b.cylinder(cx, cy, 0.22, 0.29, 1.68, 1.68, 20, [44, 162, 204], { mat: MAT_WATER, group: gCib });
   // Pedestal central y escultura de la diosa Cibeles + leones en mármol claro
-  b.cylinder(cx, cy, 0.24, 0.78, 0.72, 0.56, 12, [232, 228, 218], { mat: MAT_STONE, group: gCib });
-  b.box(cx - 0.32, cy - 0.22, 0.78, cx + 0.32, cy + 0.22, 1.24, [246, 244, 238], { mat: MAT_STONE, group: gCib });
-  b.box(cx - 0.16, cy - 0.14, 1.24, cx + 0.16, cy + 0.14, 1.66, [248, 246, 240], { mat: MAT_STONE, group: gCib });
+  b.cylinder(cx, cy, 0.24, 0.78, 0.68, 0.54, 12, [232, 228, 218], { mat: MAT_STONE, group: gCib });
+  b.box(cx - 0.30, cy - 0.20, 0.78, cx + 0.30, cy + 0.20, 1.24, [246, 244, 238], { mat: MAT_STONE, group: gCib });
+  b.box(cx - 0.15, cy - 0.13, 1.24, cx + 0.15, cy + 0.13, 1.66, [248, 246, 240], { mat: MAT_STONE, group: gCib });
   // Dos leones flanqueando el carro
-  b.box(cx + 0.30, cy - 0.28, 0.65, cx + 0.68, cy - 0.06, 0.96, [242, 238, 228], { mat: MAT_STONE, group: gCib });
-  b.box(cx + 0.30, cy + 0.06, 0.65, cx + 0.68, cy + 0.28, 0.96, [242, 238, 228], { mat: MAT_STONE, group: gCib });
+  b.box(cx + 0.28, cy - 0.26, 0.65, cx + 0.64, cy - 0.06, 0.96, [242, 238, 228], { mat: MAT_STONE, group: gCib });
+  b.box(cx + 0.28, cy + 0.06, 0.65, cx + 0.64, cy + 0.26, 0.96, [242, 238, 228], { mat: MAT_STONE, group: gCib });
   // Iluminación nocturna de la fuente
   b.addLight(cx, cy, 0.95, 4.8, [124, 218, 255], 0.95);
 
-  // PUERTA DE ALCALÁ (en la explanada norte: los 5 arcos clásicos en granito beige!)
+  // PUERTA DE ALCALÁ (en la explanada norte con amplio margen sobre la rotonda de Cibeles)
   const gPuerta = b.nextGroup();
   const granite = [222, 212, 194];
   const trim = [240, 234, 220];
-  const px = 0.6, py = -2.65;
+  const px = 0.0, py = -3.35;
   // Jardín elíptico alrededor de la Puerta de Alcalá
-  b.box(px - 4.7, py - 1.85, 0.0, px + 4.7, py + 1.85, 0.12, [82, 142, 74], { mat: MAT_FOLIAGE, group: 24 });
-  b.box(px - 4.2, py - 1.25, 0.08, px + 4.2, py + 1.25, 0.18, [208, 200, 186], { mat: MAT_STONE, group: 25 });
+  b.box(px - 4.7, py - 1.75, 0.0, px + 4.7, py + 1.55, 0.12, [82, 142, 74], { mat: MAT_FOLIAGE, group: 24 });
+  b.box(px - 4.2, py - 1.15, 0.08, px + 4.2, py + 1.10, 0.18, [208, 200, 186], { mat: MAT_STONE, group: 25 });
 
   // 3 arcos centrales de medio punto
   b.arch(px - 1.45, py, 0.18, 1.42, 0.95, 1.45, 2.25, 0.24, granite, { axis: 'x', atticH: 0.45, group: gPuerta });
@@ -331,14 +334,16 @@ function buildAlcalaCibeles(b) {
   b.streetLamp(-4.6, 0.5, 0.0, 1.45, false);
 }
 
-function animAlcalaCibeles(dyn, ox, oy, oz, t, boost) {
-  // Chorros de agua 3D animados saltando en la Fuente de Cibeles
-  const cx = ox - 1.25, cy = oy + 2.0;
+function animAlcalaCibeles(dyn, ox, oy, oz, t, boost, env) {
+  const weather = env?.weather || 'clear';
+  const nightFactor = env?.nightFactor || 0;
+  // Chorros de agua 3D animados centrados en la Fuente de Cibeles (0.0, 2.0)
+  const cx = ox + 0.0, cy = oy + 2.0;
   const jetH = 0.65 + boost * 0.45;
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2 + t * 0.6;
     const phase = (t * 2.4 + k * 0.25) % 1;
-    const rad = 0.35 + phase * 1.12;
+    const rad = 0.34 + phase * 1.05;
     const pz = 0.35 + Math.sin(phase * Math.PI) * jetH;
     const x = cx + Math.cos(a) * rad;
     const y = cy + Math.sin(a) * rad;
@@ -346,18 +351,18 @@ function animAlcalaCibeles(dyn, ox, oy, oz, t, boost) {
       mat: MAT_EMISSIVE, param: 0.48, group: 220,
     });
   }
-  // Coche rodeando la glorieta de Cibeles
-  const carA = t * 0.72;
-  const rx = ox - 1.25 + Math.cos(carA) * 2.55;
-  const ry = oy + 2.0 + Math.sin(carA) * 2.55;
-  dyn.vehicle(rx, ry, oz + 0.03, carA + Math.PI * 0.5, 'taxi');
+  // Taxi girando limpiamente por el anillo de la rotonda centrada en (0.0, 2.0)
+  const carA = -t * 0.72; // sentido antihorario (circulación por la derecha en España)
+  const rx = cx + Math.cos(carA) * 2.62;
+  const ry = cy + Math.sin(carA) * 2.62;
+  dyn.vehicle(rx, ry, oz + 0.065, carA - Math.PI * 0.5, 'taxi', { weather, nightFactor, emitLight: true });
 
   // Visitantes paseando frente a la Puerta de Alcalá
   for (let i = 0; i < 4; i++) {
-    const u = ((t * 0.18 + i * 0.27) % 1);
+    const u = ((t * 0.17 + i * 0.27) % 1);
     const dir = i % 2 === 0 ? 1 : -1;
-    const px = -3.2 + (dir > 0 ? u : 1 - u) * 7.6;
-    dyn.pedestrian(ox + px, oy - 0.95 + (i % 2) * 0.4, oz + 0.06, dir > 0 ? 0 : Math.PI, t * 6.5 + i, COATS[(i + 4) % COATS.length]);
+    const px = -3.8 + (dir > 0 ? u : 1 - u) * 7.6;
+    dyn.pedestrian(ox + px, oy - 1.65 + (i % 2) * 0.25, oz + 0.06, dir > 0 ? 0 : Math.PI, t * 6.5 + i, COATS[(i + 4) % COATS.length], undefined, undefined, weather);
   }
 }
 
@@ -421,7 +426,8 @@ function buildPalacioReal(b) {
   b.streetLamp(2.8, 0.45, 0.0, 1.4, false);
 }
 
-function animPalacioReal(dyn, ox, oy, oz, t) {
+function animPalacioReal(dyn, ox, oy, oz, t, _boost, env) {
+  const weather = env?.weather || 'clear';
   // Dos pequeños surtidores en el estanque de Sabatini
   for (const sx of [-1.1, 1.1]) {
     const h = 0.28 + Math.abs(Math.sin(t * 4.2 + sx)) * 0.22;
@@ -429,13 +435,13 @@ function animPalacioReal(dyn, ox, oy, oz, t) {
       mat: MAT_EMISSIVE, param: 0.45, group: 224,
     });
   }
-  // Visitantes y guardia paseando por la explanada frente al Palacio
+  // Visitantes paseando por la explanada frente al Palacio
   for (let i = 0; i < 4; i++) {
     const u = ((t * 0.16 + i * 0.25) % 1);
     const dir = i % 2 === 0 ? 1 : -1;
     const px = -3.8 + (dir > 0 ? u : 1 - u) * 7.6;
     const py = i < 2 ? 0.18 : 4.65;
-    dyn.pedestrian(ox + px, oy + py, oz + 0.02, dir > 0 ? 0 : Math.PI, t * 6.2 + i, COATS[(i + 5) % COATS.length]);
+    dyn.pedestrian(ox + px, oy + py, oz + 0.02, dir > 0 ? 0 : Math.PI, t * 6.2 + i, COATS[(i + 5) % COATS.length], undefined, undefined, weather);
   }
 }
 
@@ -500,7 +506,8 @@ function buildTorresKio(b) {
   b.streetLamp(1.45, 2.2, 0.0, 1.5, true);
 }
 
-function animTorresKio(dyn, ox, oy, oz, t) {
+function animTorresKio(dyn, ox, oy, oz, t, _boost, env) {
+  const weather = env?.weather || 'clear';
   // Balizas rojas parpadeantes en las azoteas de las dos Torres KIO
   const pulse = Math.sin(t * 4.2) > 0.1 ? 1.0 : 0.2;
   for (const tx of [-2.20, 2.20]) {
@@ -508,12 +515,12 @@ function animTorresKio(dyn, ox, oy, oz, t) {
       mat: MAT_EMISSIVE, param: pulse, group: 226,
     });
   }
-  // Peatones por la Plaza de Castilla
+  // Peatones por las aceras de Plaza de Castilla
   for (let i = 0; i < 4; i++) {
     const u = ((t * 0.20 + i * 0.28) % 1);
     const py = -4.5 + (i % 2 === 0 ? u : 1 - u) * 9.0;
     const px = i < 2 ? -1.65 : 1.65;
-    dyn.pedestrian(ox + px, oy + py, oz + 0.02, i % 2 === 0 ? Math.PI * 0.5 : -Math.PI * 0.5, t * 7.0 + i, COATS[i % COATS.length]);
+    dyn.pedestrian(ox + px, oy + py, oz + 0.02, i % 2 === 0 ? Math.PI * 0.5 : -Math.PI * 0.5, t * 7.0 + i, COATS[i % COATS.length], undefined, undefined, weather);
   }
 }
 
@@ -650,13 +657,14 @@ function buildPlazaMayor(b) {
   b.streetLamp(2.2, 2.5, 0.08, 1.4, true);
 }
 
-function animPlazaMayor(dyn, ox, oy, oz, t) {
-  // Ambiente animado de gente paseando en círculo por la Plaza Mayor
+function animPlazaMayor(dyn, ox, oy, oz, t, _boost, env) {
+  const weather = env?.weather || 'clear';
+  // Ambiente animado de gente paseando en círculo por la Plaza Mayor (con paraguas si llueve o abrigos si nieva!)
   for (let i = 0; i < 8; i++) {
-    const a = t * (0.38 + (i % 3) * 0.09) * (i % 2 === 0 ? 1 : -1) + i * 0.85;
+    const a = t * (0.36 + (i % 3) * 0.08) * (i % 2 === 0 ? 1 : -1) + i * 0.85;
     const rad = 1.25 + (i % 3) * 0.55;
     const px = Math.cos(a) * rad, py = Math.sin(a) * rad;
-    dyn.pedestrian(ox + px, oy + py, oz + 0.08, a + (i % 2 === 0 ? Math.PI * 0.5 : -Math.PI * 0.5), t * 7.0 + i * 1.4, COATS[(i + 1) % COATS.length]);
+    dyn.pedestrian(ox + px, oy + py, oz + 0.08, a + (i % 2 === 0 ? Math.PI * 0.5 : -Math.PI * 0.5), t * 6.8 + i * 1.4, COATS[(i + 1) % COATS.length], undefined, undefined, weather);
   }
 }
 
@@ -666,10 +674,11 @@ function animPlazaMayor(dyn, ox, oy, oz, t) {
 function buildAtocha(b) {
   b.baseSlab(6.0, 1.15, [196, 192, 186], [142, 136, 128], [88, 82, 76]);
 
-  // Enlace norte con el Paseo del Prado / Sol
-  b.roadSegment(-1.1, -6.0, 1.1, -2.9, 'y', { crosswalkStart: true });
-  // Explanada de acceso frente a la estación
-  b.box(-4.8, -3.1, 0.0, 4.8, -1.8, 0.06, [206, 200, 190], { mat: MAT_STONE, group: 50 });
+  // Enlace norte con Sol + pequeña rotonda de acceso para taxis frente a Atocha
+  b.roadSegment(-1.1, -6.0, 1.1, -3.1, 'y', { crosswalkStart: true });
+  b.cylinder(0.0, -3.1, 0.0, 0.036, 1.55, 1.55, 16, [72, 76, 84], { mat: MAT_ROAD, group: 252 });
+  // Explanada peatonal frente a la estación
+  b.box(-4.8, -2.55, 0.0, 4.8, -1.8, 0.06, [206, 200, 190], { mat: MAT_STONE, group: 50 });
 
   // GRAN NAVE HISTÓRICA DE ATOCHA (muros laterales de ladrillo + bóveda de hierro y cristal)
   const gAt = b.nextGroup();
@@ -729,10 +738,11 @@ function buildAtocha(b) {
   b.tree(4.8, -4.4, 0.0, 0.88, 'park', 44);
 }
 
-function animAtocha(dyn, ox, oy, oz, t, boost) {
+function animAtocha(dyn, ox, oy, oz, t, boost, env) {
+  const weather = env?.weather || 'clear';
+  const nightFactor = env?.nightFactor || 0;
   // TREN DE ALTA VELOCIDAD / CERCANÍAS entrando y saliendo suavemente de Atocha!
   const cycle = (t * (0.22 + boost * 0.15)) % 2.0;
-  // Entra hasta y=0.2, hace breve parada, y sale hacia y=4.6
   let ty;
   if (cycle < 0.75) {
     const u = cycle / 0.75;
@@ -746,18 +756,22 @@ function animAtocha(dyn, ox, oy, oz, t, boost) {
 
   const tx = ox + 1.65;
   const gTrain = 235;
-  // Locomotora aerodinámica blanca con franja morada/magenta + ventanas iluminadas
-  dyn.box(tx - 0.42, oy + ty - 1.55, oz + 0.12, tx + 0.42, oy + ty + 1.25, oz + 0.84, [242, 244, 248], { mat: MAT_ACTOR, group: gTrain });
+  const roofCol = weather === 'snow' ? [242, 248, 255] : [242, 244, 248];
+  dyn.box(tx - 0.42, oy + ty - 1.55, oz + 0.12, tx + 0.42, oy + ty + 1.25, oz + 0.84, roofCol, { mat: MAT_ACTOR, group: gTrain });
   dyn.box(tx - 0.43, oy + ty - 1.45, oz + 0.24, tx + 0.43, oy + ty + 1.15, oz + 0.36, [136, 48, 128], { mat: MAT_ACTOR, group: gTrain });
   dyn.box(tx - 0.43, oy + ty - 1.25, oz + 0.44, tx + 0.43, oy + ty + 0.95, oz + 0.68, [255, 232, 168], { mat: MAT_EMISSIVE, param: 0.72, group: gTrain });
-  // Faro delantero brillante
+  // Faro delantero brillante + haz luminoso sobre las vías de noche
   dyn.box(tx - 0.26, oy + ty + 1.22, oz + 0.22, tx + 0.26, oy + ty + 1.32, oz + 0.38, [255, 248, 206], { mat: MAT_EMISSIVE, param: 1.0, group: gTrain });
+  if (nightFactor > 0.22) {
+    dyn.box(tx - 0.34, oy + ty + 1.32, oz + 0.09, tx + 0.34, oy + ty + 2.55, oz + 0.16, [255, 242, 186], { mat: MAT_EMISSIVE, param: 0.36 * nightFactor, group: gTrain });
+    dyn.addLight(tx, oy + ty + 2.1, oz + 0.45, 4.2, [255, 238, 182], 0.95 * nightFactor);
+  }
 
   // Viajeros caminando frente a Atocha
   for (let i = 0; i < 4; i++) {
     const u = ((t * 0.21 + i * 0.26) % 1);
     const px = -3.8 + (i % 2 === 0 ? u : 1 - u) * 7.6;
-    dyn.pedestrian(ox + px, oy - 2.45 + (i % 2) * 0.35, oz + 0.06, i % 2 === 0 ? 0 : Math.PI, t * 7.2 + i, COATS[(i + 3) % COATS.length]);
+    dyn.pedestrian(ox + px, oy - 2.20 + (i % 2) * 0.22, oz + 0.06, i % 2 === 0 ? 0 : Math.PI, t * 7.2 + i, COATS[(i + 3) % COATS.length], undefined, undefined, weather);
   }
 }
 
@@ -829,7 +843,8 @@ function buildRetiro(b) {
   b.streetLamp(3.9, 4.1, 0.04, 1.4, false);
 }
 
-function animRetiro(dyn, ox, oy, oz, t) {
+function animRetiro(dyn, ox, oy, oz, t, _boost, env) {
+  const weather = env?.weather || 'clear';
   // 3 BARQUITAS DE REMOS navegando suavemente por el estanque del Retiro!
   const boats = [
     { cx: -1.1, cy: 0.7, rx: 1.4, ry: 1.1, spd: 0.42, ph: 0.0, col: [186, 84, 52] },
@@ -844,13 +859,124 @@ function animRetiro(dyn, ox, oy, oz, t) {
     const dy = Math.cos(a) * bt.ry * bt.spd;
     dyn.rowboat(ox + x, oy + y, oz + 0.14, Math.atan2(dy, dx), t, bt.col);
   }
-  // Corredores y paseantes por los senderos del Retiro
+  // Corredores y paseantes por los senderos del Retiro (con paraguas o gorro/abrigo según clima)
   for (let i = 0; i < 4; i++) {
-    const u = ((t * 0.24 + i * 0.25) % 1);
+    const u = ((t * 0.22 + i * 0.25) % 1);
     const px = -4.9 + u * 9.8;
-    dyn.pedestrian(ox + px, oy + 4.95, oz + 0.04, 0, t * 8.5 + i, COATS[(i + 6) % COATS.length]);
+    dyn.pedestrian(ox + px, oy + 4.95, oz + 0.04, 0, t * 8.2 + i, COATS[(i + 6) % COATS.length], undefined, undefined, weather);
   }
 }
+
+/* ============================================================================
+ * RUTAS COHERENTES DE TRÁFICO (0 choques con edificios, giros reales en rotonda y T)
+ * ============================================================================ */
+
+function buildPolyline(pts) {
+  const segs = [];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    if (len < 1e-4) continue;
+    segs.push({ x0, y0, x1, y1, len, start: total });
+    total += len;
+  }
+  return { segs, total };
+}
+
+function samplePolyline(pl, uNorm) {
+  const d = (((uNorm % 1) + 1) % 1) * pl.total;
+  const evalAt = (dist) => {
+    const clamped = Math.max(0, Math.min(pl.total - 1e-4, dist));
+    for (const s of pl.segs) {
+      if (clamped <= s.start + s.len) {
+        const t = (clamped - s.start) / s.len;
+        return [s.x0 + (s.x1 - s.x0) * t, s.y0 + (s.y1 - s.y0) * t];
+      }
+    }
+    const last = pl.segs[pl.segs.length - 1];
+    return [last.x1, last.y1];
+  };
+  const [x, y] = evalAt(d);
+  const [xA, yA] = evalAt(Math.max(0, d - 0.18));
+  const [xB, yB] = evalAt(Math.min(pl.total - 1e-4, d + 0.18));
+  return { x, y, yaw: Math.atan2(yB - yA, xB - xA) };
+}
+
+// Arco suave alrededor de la rotonda de Cibeles centrada en mundo (12.0, 2.0) con radio 2.62
+function makeCibelesArc(eastbound) {
+  const pts = [];
+  const cx = 12.0, cy = 2.0, r = 2.62;
+  const steps = 10;
+  if (eastbound) {
+    // Entra por (9.43, 2.52) -> rodea por el arco SUR (+Y) -> sale por (14.57, 2.52)
+    const a0 = Math.PI - 0.20;
+    const a1 = 0.20;
+    for (let i = 0; i <= steps; i++) {
+      const a = a0 + (a1 - a0) * (i / steps);
+      pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+  } else {
+    // Entra por (14.57, 1.48) -> rodea por el arco NORTE (-Y) -> sale por (9.43, 1.48)
+    const a0 = -0.20;
+    const a1 = -Math.PI + 0.20;
+    for (let i = 0; i <= steps; i++) {
+      const a = a0 + (a1 - a0) * (i / steps);
+      pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+  }
+  return pts;
+}
+
+// 1. Eje Este-Oeste (sentido Este): Gran Vía → Sol → Arco Sur de Cibeles → Alcalá
+const PATH_EASTBOUND = buildPolyline([
+  [-17.5, 2.52],
+  [8.6, 2.52],
+  ...makeCibelesArc(true),
+  [15.4, 2.52],
+  [17.5, 2.52],
+]);
+
+// 2. Eje Este-Oeste (sentido Oeste): Alcalá → Arco Norte de Cibeles → Sol → Gran Vía
+const PATH_WESTBOUND = buildPolyline([
+  [17.5, 1.48],
+  [15.4, 1.48],
+  ...makeCibelesArc(false),
+  [8.6, 1.48],
+  [-17.5, 1.48],
+]);
+
+// 3. Eje Norte Castellana ↔ Calle transversal detrás de Casa de Correos (giro en T limpio, 0 choques!)
+const PATH_CASTELLANA_LOOP = buildPolyline([
+  [-0.52, -17.3],
+  [-0.52, -6.05],
+  [-0.95, -5.58],
+  [-4.65, -5.58],
+  [-4.95, -5.30],
+  [-4.65, -5.02],
+  [4.55, -5.02],
+  [4.85, -5.30],
+  [4.55, -5.58],
+  [0.95, -5.58],
+  [0.52, -6.05],
+  [0.52, -17.3],
+  [0.00, -17.5],
+  [-0.52, -17.3],
+]);
+
+// 4. Eje Sur Sol ↔ Rotonda de Estación de Atocha (ida y vuelta por calzada real!)
+const PATH_ATOCHA_SHUTTLE = buildPolyline([
+  [-0.52, 2.85],
+  [-0.52, 8.25],
+  [-0.85, 8.95],
+  [-0.45, 9.65],
+  [0.45, 9.65],
+  [0.85, 8.95],
+  [0.52, 8.25],
+  [0.52, 2.85],
+  [0.00, 2.52],
+  [-0.52, 2.85],
+]);
 
 /* ============================================================================
  * DEFINICIÓN COMPLETA DE LA CIUDAD MODULAR: MADRID (3×3)
@@ -876,61 +1002,70 @@ export const MADRID_CITY = {
   ],
 
   /**
-   * Tráfico continuo entre tiles (taxis madrileños, autobuses azules, aves) cuando Madrid está ensamblado.
+   * Tráfico continuo 100 % coherente entre tiles (rodea Cibeles, gira en T en la Castellana,
+   * baja hasta la rotonda de Atocha) con faros reales de noche y techo nevado en invierno.
    */
-  animateCrossTile(dyn, time, assembleProgress) {
+  animateCrossTile(dyn, time, assembleProgress, env = {}) {
     if (assembleProgress < 0.88) return;
+    const weather = env.weather || 'clear';
+    const nightFactor = env.nightFactor || 0;
 
-    // 1. Eje Este-Oeste continuo: Gran Vía (-18) → Puerta del Sol (0) → Cibeles/Alcalá (+18)
-    const ewVehicles = [
-      { lane: 1, spd: 2.8, ph: 0.05, type: 'taxi' },
-      { lane: 1, spd: 2.6, ph: 0.38, type: 'bus' },
-      { lane: 1, spd: 3.1, ph: 0.72, type: 'red' },
-      { lane: -1, spd: 2.9, ph: 0.18, type: 'taxi' },
-      { lane: -1, spd: 2.7, ph: 0.55, type: 'navy' },
-      { lane: -1, spd: 3.2, ph: 0.86, type: 'taxi' },
+    // 1. Eje Gran Vía → Sol → Arco Sur de Cibeles → Alcalá (sentido Este)
+    const eastCars = [
+      { spd: 0.072, ph: 0.04, type: 'taxi', emit: true },
+      { spd: 0.068, ph: 0.36, type: 'bus',  emit: true },
+      { spd: 0.075, ph: 0.70, type: 'red',  emit: true },
     ];
-    for (const v of ewVehicles) {
-      const u = ((time * v.spd * 0.028 + v.ph) % 1);
-      const x = v.lane > 0 ? (-17.2 + u * 34.4) : (17.2 - u * 34.4);
-      const y = 2.0 + (v.lane > 0 ? 0.52 : -0.52);
-      // Esquivar el centro de la fuente de Cibeles en (+10.75, 2.0) suavemente
-      let vy = y;
-      const distCib = x - 10.75;
-      if (Math.abs(distCib) < 2.65) {
-        const arc = Math.sqrt(Math.max(0, 2.65 * 2.65 - distCib * distCib));
-        vy = 2.0 + (v.lane > 0 ? Math.max(0.52, arc * 0.88) : -Math.max(0.52, arc * 0.88));
+    for (const c of eastCars) {
+      const p = samplePolyline(PATH_EASTBOUND, time * c.spd + c.ph);
+      dyn.vehicle(p.x, p.y, 0.05, p.yaw, c.type, { weather, nightFactor, emitLight: c.emit });
+    }
+
+    // 2. Eje Alcalá → Arco Norte de Cibeles → Sol → Gran Vía (sentido Oeste)
+    const westCars = [
+      { spd: 0.074, ph: 0.16, type: 'taxi', emit: true },
+      { spd: 0.069, ph: 0.50, type: 'navy', emit: true },
+      { spd: 0.076, ph: 0.84, type: 'taxi', emit: true },
+    ];
+    for (const c of westCars) {
+      const p = samplePolyline(PATH_WESTBOUND, time * c.spd + c.ph);
+      dyn.vehicle(p.x, p.y, 0.05, p.yaw, c.type, { weather, nightFactor, emitLight: c.emit });
+    }
+
+    // 3. Eje Norte Castellana ↔ Calle transversal norte de Sol (0 choques contra Casa de Correos!)
+    const northCars = [
+      { spd: 0.058, ph: 0.08, type: 'taxi',  emit: true },
+      { spd: 0.055, ph: 0.42, type: 'bus',   emit: true },
+      { spd: 0.060, ph: 0.74, type: 'ochre', emit: true },
+    ];
+    for (const c of northCars) {
+      const p = samplePolyline(PATH_CASTELLANA_LOOP, time * c.spd + c.ph);
+      dyn.vehicle(p.x, p.y, 0.05, p.yaw, c.type, { weather, nightFactor, emitLight: c.emit });
+    }
+
+    // 4. Lanzadera Sol ↔ Rotonda de Estación de Atocha
+    const southCars = [
+      { spd: 0.11, ph: 0.10, type: 'taxi', emit: true },
+      { spd: 0.11, ph: 0.60, type: 'taxi', emit: true },
+    ];
+    for (const c of southCars) {
+      const p = samplePolyline(PATH_ATOCHA_SHUTTLE, time * c.spd + c.ph);
+      dyn.vehicle(p.x, p.y, 0.05, p.yaw, c.type, { weather, nightFactor, emitLight: c.emit });
+    }
+
+    // 5. Bandada de pájaros sobrevolando el cielo de Madrid (descansan si llueve fuerte)
+    if (weather !== 'rain') {
+      for (let k = 0; k < 5; k++) {
+        const a = time * 0.48 + k * 1.25;
+        const rad = 7.5 + Math.sin(time * 0.7 + k) * 3.5;
+        const bx = Math.cos(a) * rad;
+        const by = Math.sin(a) * rad;
+        const bz = 8.4 + Math.sin(time * 2.2 + k * 1.9) * 0.45;
+        const flap = Math.sin(time * 12 + k * 2.5) * 0.14;
+        dyn.box(bx - 0.18, by - 0.04, bz + flap, bx + 0.18, by + 0.04, bz + 0.08 + flap, [242, 240, 232], {
+          mat: MAT_ACTOR, rotZ: a + Math.PI * 0.5, group: 245,
+        });
       }
-      dyn.vehicle(x, vy, 0.035, v.lane > 0 ? 0 : Math.PI, v.type);
-    }
-
-    // 2. Eje Norte-Sur continuo: Castellana/Torres KIO (-17) → Sol (0) → Atocha (+9)
-    const nsVehicles = [
-      { lane: 1, spd: 2.9, ph: 0.12, type: 'taxi' },
-      { lane: 1, spd: 2.5, ph: 0.62, type: 'ochre' },
-      { lane: -1, spd: 3.0, ph: 0.34, type: 'taxi' },
-      { lane: -1, spd: 2.6, ph: 0.82, type: 'bus' },
-    ];
-    for (const v of nsVehicles) {
-      const u = ((time * v.spd * 0.036 + v.ph) % 1);
-      const y = v.lane > 0 ? (-17.2 + u * 25.5) : (8.3 - u * 25.5);
-      // Saltar el tramo peatonal directo sobre la Casa de Correos (-4.4 a +0.9) suavizando paso por calle lateral
-      if (y > -4.3 && y < 0.9) continue;
-      const x = v.lane > 0 ? -0.52 : 0.52;
-      dyn.vehicle(x, y, 0.035, v.lane > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, v.type);
-    }
-
-    // 3. Bandada de pájaros sobrevolando todo el cielo de Madrid
-    for (let k = 0; k < 5; k++) {
-      const a = time * 0.48 + k * 1.25;
-      const rad = 7.5 + Math.sin(time * 0.7 + k) * 3.5;
-      const bx = Math.cos(a) * rad;
-      const by = Math.sin(a) * rad;
-      const bz = 8.4 + Math.sin(time * 2.2 + k * 1.9) * 0.45;
-      const flap = Math.sin(time * 12 + k * 2.5) * 0.14;
-      dyn.box(bx - 0.18, by - 0.04, bz + flap, bx + 0.18, by + 0.04, bz + 0.08 + flap, [242, 240, 232], {
-        mat: MAT_ACTOR, rotZ: a + Math.PI * 0.5, group: 245,
-      });
     }
   },
 };

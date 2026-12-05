@@ -79,7 +79,52 @@ export function mountStudio() {
   let slots = [];
   let cityWorld = null;
   let cityCanvas = null;
+  let cityPlaqueEl = null;
   let lastCityRender = null;
+
+  function getCityPlaqueText() {
+    const city = CITY_MAP[state.cityId];
+    if (!city) return 'MADRID';
+    if (state.view === 'city' && state.tileId !== 'all') {
+      const tDef = city.tiles.find(t => t.id === state.tileId);
+      if (tDef) return `${city.name.toUpperCase()} · ${tDef.title.toUpperCase()}`;
+    }
+    return city.name.toUpperCase();
+  }
+
+  function drawCityPlaqueOnCtx(ctx, text) {
+    ctx.save();
+    ctx.font = '800 32px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+    const label = `·  ${text}  ·`;
+    const tw = Math.ceil(ctx.measureText(label).width);
+    const padX = 28;
+    const bw = tw + padX * 2;
+    const bh = 52;
+    const bx = Math.round((1920 - bw) * 0.5);
+    const by = 1080 - bh - 26;
+
+    // Fondo obsidiana de placa de museo + doble marco de latón pixel-aligned
+    ctx.fillStyle = 'rgba(14, 13, 18, 0.92)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = '#6e5624';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(bx + 2, by + 2, bw - 4, bh - 4);
+    ctx.strokeStyle = '#e8be58';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx + 7, by + 7, bw - 14, bh - 14);
+
+    // Remaches dorados en las 4 esquinas interiores
+    ctx.fillStyle = '#fff0b8';
+    for (const [rx, ry] of [[bx + 12, by + 12], [bx + bw - 16, by + 12], [bx + 12, by + bh - 16], [bx + bw - 16, by + bh - 16]]) {
+      ctx.fillRect(rx, ry, 4, 4);
+    }
+
+    ctx.fillStyle = '#fff4c8';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 960, by + bh * 0.5 + 1);
+    ctx.restore();
+  }
 
   function isCityView() {
     return state.view === 'city' || state.view === 'reel';
@@ -121,6 +166,13 @@ export function mountStudio() {
 
     cityCanvas = canvas;
     cityWorld = new ModularCityWorld(canvas, w, h);
+
+    // Placa frontal de museo nítida y alineada al píxel (visible en vivo, inmune a rotación 360°)
+    const plaque = document.createElement('div');
+    plaque.className = 'city-plaque';
+    plaque.textContent = `·  ${getCityPlaqueText()}  ·`;
+    cell.appendChild(plaque);
+    cityPlaqueEl = plaque;
     cityWorld.loadCity(state.cityId);
     cityWorld.setAssembleMode(state.assemble);
     cityWorld.setFocusTile(state.tileId);
@@ -244,6 +296,11 @@ export function mountStudio() {
       });
       if (state.view === 'city') cityWorld.camHalfH = savedHalfH;
       updateThemeChrome(lastCityRender.theme);
+      if (cityPlaqueEl) {
+        const hidePlaque = state.view === 'reel' && !!lastCityRender?.reelMeta?.endCard;
+        cityPlaqueEl.style.display = hidePlaque ? 'none' : '';
+        cityPlaqueEl.textContent = `·  ${getCityPlaqueText()}  ·`;
+      }
       if (cityHud) {
         const city = CITY_MAP[state.cityId];
         const tDef = city.tiles.find(t => t.id === state.tileId);
@@ -313,6 +370,11 @@ export function mountStudio() {
         const col = i % 4, row = (i / 4) | 0;
         compCtx.drawImage(slots[i].canvas, col * (cw + gap), row * (ch + gap), cw, ch);
       }
+    }
+
+    if (isCityView()) {
+      const hidePlaque = state.view === 'reel' && !!lastCityRender?.reelMeta?.endCard;
+      if (!hidePlaque) drawCityPlaqueOnCtx(compCtx, getCityPlaqueText());
     }
 
     if (state.view === 'reel' && lastCityRender?.reelMeta) {
