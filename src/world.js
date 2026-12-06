@@ -147,119 +147,119 @@ export class ModularCityWorld {
   }
 
   /**
-   * Coreografía cinematográfica del Modo Reel Dual-Ciudad (30,0 s exactos: Madrid 3×3 + Barcelona 3×3).
+   * Coreografía cinematográfica del Modo Reel Dual-Ciudad (30,0 s exactos: Sevilla 3×3 + Bilbao 3×3).
    */
   getReelState(reelTime) {
     const t = reelTime % REEL_DURATION;
     const baseYaw = Math.PI * 0.25;
 
-    /* ==================== ACTO 1: MADRID 3×3 (0.0 – 12.8s) ==================== */
+    /* ==================== ACTO 1: SEVILLA 3×3 (0.0 – 13.6s) ==================== */
     if (t < 1.2) {
       const u = smoothstep(t / 1.2);
       return {
-        cityId: 'madrid', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
-        target: [0, -0.4, 1.9], halfH: lerp(6.8, 7.6, u), yaw: baseYaw - 0.08 + u * 0.08, pitch: 0.58,
+        cityId: 'sevilla', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
+        target: [0.2, -0.6, 2.3], halfH: lerp(7.2, 7.9, u), yaw: baseYaw - 0.08 + u * 0.08, pitch: 0.58,
         caption: null, endCard: false,
       };
     }
-    if (t < 4.8) {
-      const u = (t - 1.2) / 3.6;
+    if (t < 5.0) {
+      const u = (t - 1.2) / 3.8;
       const eu = smoothstep(u);
       return {
-        cityId: 'madrid', assemble: clamp(u * 1.06, 0, 1), gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
-        target: [0, lerp(-0.4, 0.1, eu), lerp(1.9, 1.35, eu)], halfH: lerp(7.6, 17.6, eu),
+        cityId: 'sevilla', assemble: clamp(u * 1.06, 0, 1), gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
+        target: [lerp(0.2, 0.0, eu), lerp(-0.6, 0.1, eu), lerp(2.3, 1.35, eu)], halfH: lerp(7.9, 17.6, eu),
         yaw: baseYaw + Math.sin(eu * Math.PI) * 0.07, pitch: lerp(0.58, 0.60, eu),
         caption: null, endCard: false,
       };
     }
-    if (t < 7.6) {
-      const u = (t - 4.8) / 2.8;
+    if (t < 8.2) {
+      const u = (t - 5.0) / 3.2;
       const eu = smoothstep(u);
       return {
-        cityId: 'madrid', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', weather: 'clear',
-        target: [lerp(-9.5, 11.2, eu), lerp(1.2, 1.4, eu), 1.7], halfH: lerp(8.6, 7.8, Math.sin(eu * Math.PI)),
-        yaw: baseYaw - 0.10 + eu * 0.20, pitch: 0.57,
-        caption: 'MADRID 3×3 · COHERENT LIVE TRAFFIC', endCard: false,
+        cityId: 'sevilla', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', weather: 'clear',
+        target: [lerp(-10.5, 10.5, eu), lerp(10.6, 9.6, eu), 1.6], halfH: lerp(8.4, 7.8, Math.sin(eu * Math.PI)),
+        yaw: baseYaw - 0.10 + eu * 0.22, pitch: 0.57,
+        caption: 'SEVILLA 3×3 · GUADALQUIVIR, TRIANA & TORRE DEL ORO', endCard: false,
       };
     }
-    if (t < 10.1) {
-      const u = (t - 7.6) / 2.5;
+    if (t < 10.8) {
+      const u = (t - 8.2) / 2.6;
       const eu = smoothstep(u);
       return {
-        cityId: 'madrid', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', weather: 'rain',
-        target: [lerp(-10.0, 0.5, eu), lerp(10.6, 10.6, eu), 1.6], halfH: lerp(7.4, 8.0, eu),
-        yaw: baseYaw + 0.08 - eu * 0.14, pitch: 0.57,
-        caption: 'DYNAMIC RAIN · WET STREETS & 3D UMBRELLAS', endCard: false,
+        cityId: 'sevilla', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
+        target: [lerp(-9.0, 9.5, eu), lerp(-9.5, -8.5, eu), 1.8], halfH: lerp(8.0, 8.6, eu),
+        yaw: baseYaw + 0.10 - eu * 0.16, pitch: 0.58,
+        caption: 'LAS SETAS · LA GIRALDA · PLAZA DE ESPAÑA', endCard: false,
       };
     }
-    if (t < 12.8) {
-      const u = (t - 10.1) / 2.7;
+    if (t < 13.6) {
+      const u = (t - 10.8) / 2.8;
       const eu = smoothstep(u);
       return {
-        cityId: 'madrid', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', weather: 'clear',
-        target: [lerp(0.0, 2.2, eu), lerp(0.5, 0.2, eu), 1.6], halfH: lerp(8.8, 12.8, eu),
-        yaw: baseYaw - 0.06 + eu * 0.26, pitch: 0.59,
-        caption: 'NIGHT HEADLIGHTS · 64 3D LIGHTS', endCard: false,
+        cityId: 'sevilla', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', weather: 'clear',
+        target: [0, 0, 1.35], halfH: lerp(16.6, 17.4, eu),
+        yaw: baseYaw - 0.06 + eu * 0.36, pitch: 0.60,
+        caption: 'NIGHT LIGHTS · HEADLIGHTS & RIVERBOATS', endCard: false,
       };
     }
 
-    /* ==================== ACTO 2: BARCELONA 3×3 (12.8 – 30.0s) ==================== */
-    if (t < 14.0) {
-      const u = smoothstep((t - 12.8) / 1.2);
+    /* ==================== ACTO 2: BILBAO 3×3 (13.6 – 30.0s) ==================== */
+    if (t < 14.8) {
+      const u = smoothstep((t - 13.6) / 1.2);
       return {
-        cityId: 'barcelona', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
-        target: [-0.3, -0.6, 2.4], halfH: lerp(7.2, 7.9, u), yaw: baseYaw + 0.08 - u * 0.08, pitch: 0.58,
+        cityId: 'bilbao', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
+        target: [-0.2, -0.5, 2.0], halfH: lerp(7.0, 7.8, u), yaw: baseYaw + 0.08 - u * 0.08, pitch: 0.58,
         caption: null, endCard: false,
       };
     }
-    if (t < 17.8) {
-      const u = (t - 14.0) / 3.8;
+    if (t < 18.6) {
+      const u = (t - 14.8) / 3.8;
       const eu = smoothstep(u);
       return {
-        cityId: 'barcelona', assemble: clamp(u * 1.06, 0, 1), gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
-        target: [lerp(-0.3, 0.0, eu), lerp(-0.6, 0.1, eu), lerp(2.4, 1.35, eu)], halfH: lerp(7.9, 17.6, eu),
+        cityId: 'bilbao', assemble: clamp(u * 1.06, 0, 1), gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
+        target: [lerp(-0.2, 0.0, eu), lerp(-0.5, 0.1, eu), lerp(2.0, 1.35, eu)], halfH: lerp(7.8, 17.6, eu),
         yaw: baseYaw - Math.sin(eu * Math.PI) * 0.07, pitch: lerp(0.58, 0.60, eu),
         caption: null, endCard: false,
       };
     }
-    if (t < 21.0) {
-      const u = (t - 17.8) / 3.2;
+    if (t < 21.8) {
+      const u = (t - 18.6) / 3.2;
       const eu = smoothstep(u);
       return {
-        cityId: 'barcelona', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', weather: 'clear',
-        target: [lerp(10.5, -10.2, eu), lerp(11.4, 9.8, eu), 1.6], halfH: lerp(8.4, 7.8, Math.sin(eu * Math.PI)),
+        cityId: 'bilbao', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', weather: 'rain',
+        target: [lerp(-8.8, 10.6, eu), lerp(8.8, 10.6, eu), 1.6], halfH: lerp(8.2, 7.8, Math.sin(eu * Math.PI)),
         yaw: baseYaw - 0.10 + eu * 0.22, pitch: 0.57,
-        caption: 'BARCELONA 3×3 · MEDITERRANEAN COAST & CABLE CAR', endCard: false,
+        caption: 'BILBAO 3×3 · RAIN, UMBRELLAS & PUENTE COLGANTE', endCard: false,
       };
     }
-    if (t < 23.4) {
-      const u = (t - 21.0) / 2.4;
+    if (t < 24.2) {
+      const u = (t - 21.8) / 2.4;
       const eu = smoothstep(u);
       return {
-        cityId: 'barcelona', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', weather: 'snow',
-        target: [lerp(-9.0, 0.2, eu), lerp(-8.5, -1.2, eu), 1.9], halfH: lerp(8.2, 9.8, eu),
+        cityId: 'bilbao', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', weather: 'snow',
+        target: [lerp(-9.5, -1.5, eu), lerp(-8.8, -1.2, eu), 1.9], halfH: lerp(8.2, 9.6, eu),
         yaw: baseYaw + 0.08 - eu * 0.14, pitch: 0.58,
-        caption: 'WINTER SNOW · ADAPTIVE ROOFS & COATS', endCard: false,
+        caption: 'WINTER SNOW · ARTXANDA FUNICULAR & COATS', endCard: false,
       };
     }
     if (t < 27.6) {
-      const u = (t - 23.4) / 4.2;
+      const u = (t - 24.2) / 3.4;
       const eu = smoothstep(u);
       return {
-        cityId: 'barcelona', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', weather: 'clear',
+        cityId: 'bilbao', assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', weather: 'clear',
         target: [0, 0, 1.35], halfH: lerp(17.0, 17.8, eu),
-        yaw: baseYaw - 0.08 + eu * (Math.PI * 0.58), pitch: 0.60,
-        caption: 'PURE WEBGL2 PIXEL-ART · 0 LIBRARIES', endCard: false,
+        yaw: baseYaw - 0.08 + eu * (Math.PI * 0.56), pitch: 0.60,
+        caption: '4 SPANISH CITIES · PURE WEBGL2 · 0 LIBRARIES', endCard: false,
       };
     }
 
-    // 27.6 - 30.0s: Desmontado final + tarjeta limpia de cierre con las 2 ciudades
+    // 27.6 - 30.0s: Desmontado final + tarjeta limpia de cierre
     const u = (t - 27.6) / 2.4;
     const eu = smoothstep(u);
     return {
-      cityId: 'barcelona', assemble: 1.0 - eu, gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
-      target: [0, lerp(0, -0.5, eu), lerp(1.35, 2.2, eu)], halfH: lerp(17.8, 14.2, eu),
-      yaw: baseYaw + 0.50 * (1 - eu), pitch: 0.60,
+      cityId: 'bilbao', assemble: 1.0 - eu, gap: 0.0, styleId: 'hora-dorada', weather: 'clear',
+      target: [0, lerp(0, -0.5, eu), lerp(1.35, 2.0, eu)], halfH: lerp(17.8, 14.2, eu),
+      yaw: baseYaw + 0.48 * (1 - eu), pitch: 0.60,
       caption: null, endCard: t >= 28.1,
     };
   }

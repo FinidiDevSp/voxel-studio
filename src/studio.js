@@ -426,11 +426,11 @@ export function mountStudio() {
         compCtx.textAlign = 'center';
         compCtx.textBaseline = 'middle';
         compCtx.fillStyle = '#fff6ce';
-        compCtx.font = '700 48px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText('VOXEL STUDIO 2.1 · MADRID + BCN', 960, by + 78);
+        compCtx.font = '700 46px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
+        compCtx.fillText('VOXEL STUDIO 2.2 · SEVILLA + BILBAO', 960, by + 78);
         compCtx.fillStyle = '#9cc4ff';
         compCtx.font = '600 28px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText('MODULAR CITIES · PURE WEBGL2 PIXEL-ART · MIT', 960, by + 148);
+        compCtx.fillText('4 MODULAR CITIES · PURE WEBGL2 PIXEL-ART · MIT', 960, by + 148);
         compCtx.restore();
       }
     }
@@ -557,7 +557,10 @@ export function mountStudio() {
     if (sceneSel) sceneSel.value = state.sceneId;
 
     const singleBtn = document.querySelector('[data-assemble="single"]');
-    if (singleBtn) singleBtn.textContent = state.cityId === 'barcelona' ? 'Sagrada' : 'Km 0';
+    if (singleBtn) {
+      const labels = { madrid: 'Km 0', barcelona: 'Sagrada', sevilla: 'Giralda', bilbao: 'Gugg' };
+      singleBtn.textContent = labels[state.cityId] || 'Centro';
+    }
 
     const orbitBtn = document.getElementById('btn-orbit');
     if (orbitBtn) orbitBtn.classList.toggle('active', state.orbit);

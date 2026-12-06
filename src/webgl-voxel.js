@@ -538,22 +538,27 @@ export class VoxelMeshBuilder {
       }
     };
 
-    if (type === 'bus' || type === 'bcn-bus') {
-      const busCol = type === 'bcn-bus' ? [204, 44, 48] : [42, 118, 212];
-      localBox(-0.88, -0.34, 0.08, 0.88, 0.34, 0.64, busCol, MAT_ACTOR);
-      localBox(-0.82, -0.35, 0.34, 0.82, 0.35, 0.56, [186, 224, 248], MAT_GLASS, 0.9);
-      localBox(-0.84, -0.30, 0.64, 0.84, 0.30, 0.70, isSnow ? [242, 248, 255] : [238, 242, 248], MAT_ACTOR);
-      localBox(0.86, -0.26, 0.16, 0.93, -0.14, 0.28, [255, 248, 202], MAT_EMISSIVE, 0.95);
-      localBox(0.86, 0.14, 0.16, 0.93, 0.26, 0.28, [255, 248, 202], MAT_EMISSIVE, 0.95);
-      localBox(-0.93, -0.26, 0.16, -0.86, -0.14, 0.28, [242, 54, 48], MAT_EMISSIVE, 0.82);
-      localBox(-0.93, 0.14, 0.16, -0.86, 0.26, 0.28, [242, 54, 48], MAT_EMISSIVE, 0.82);
-      addHeadlightBeams(0.92, 0.22);
+    if (type === 'bus' || type === 'bcn-bus' || type === 'sev-bus' || type === 'tram') {
+      const busCol = type === 'bcn-bus' ? [204, 44, 48]
+        : type === 'sev-bus' ? [232, 118, 38]
+        : type === 'tram' ? [56, 152, 92]
+        : [42, 118, 212];
+      const halfLen = type === 'tram' ? 1.18 : 0.88;
+      localBox(-halfLen, -0.34, 0.08, halfLen, 0.34, 0.64, busCol, MAT_ACTOR);
+      localBox(-halfLen + 0.06, -0.35, 0.34, halfLen - 0.06, 0.35, 0.56, [186, 224, 248], MAT_GLASS, 0.9);
+      localBox(-halfLen + 0.04, -0.30, 0.64, halfLen - 0.04, 0.30, 0.70, isSnow ? [242, 248, 255] : [238, 242, 248], MAT_ACTOR);
+      localBox(halfLen - 0.02, -0.26, 0.16, halfLen + 0.05, -0.14, 0.28, [255, 248, 202], MAT_EMISSIVE, 0.95);
+      localBox(halfLen - 0.02, 0.14, 0.16, halfLen + 0.05, 0.26, 0.28, [255, 248, 202], MAT_EMISSIVE, 0.95);
+      localBox(-halfLen - 0.05, -0.26, 0.16, -halfLen + 0.02, -0.14, 0.28, [242, 54, 48], MAT_EMISSIVE, 0.82);
+      localBox(-halfLen - 0.05, 0.14, 0.16, -halfLen + 0.02, 0.26, 0.28, [242, 54, 48], MAT_EMISSIVE, 0.82);
+      addHeadlightBeams(halfLen + 0.04, 0.22);
       return;
     }
 
     const isMadTaxi = type === 'taxi';
     const isBcnTaxi = type === 'bcn-taxi';
-    const bodyRGB = isMadTaxi
+    const isSevTaxi = type === 'sev-taxi';
+    const bodyRGB = (isMadTaxi || isSevTaxi)
       ? [244, 242, 238]
       : isBcnTaxi ? [34, 38, 46]
       : type === 'red' ? [198, 64, 58]
@@ -568,6 +573,10 @@ export class VoxelMeshBuilder {
 
     if (isMadTaxi) {
       localBox(-0.08, -0.295, 0.14, 0.14, 0.295, 0.27, [214, 42, 46], MAT_ACTOR);
+      localBox(-0.04, -0.09, 0.52, 0.06, 0.09, 0.59, [96, 244, 132], MAT_EMISSIVE, 0.78);
+    } else if (isSevTaxi) {
+      // Franja amarilla característica del taxi de Sevilla + piloto verde
+      localBox(-0.10, -0.295, 0.14, 0.14, 0.295, 0.27, [242, 196, 44], MAT_ACTOR);
       localBox(-0.04, -0.09, 0.52, 0.06, 0.09, 0.59, [96, 244, 132], MAT_EMISSIVE, 0.78);
     } else if (isBcnTaxi) {
       // Puertas amarillas icónicas del taxi de Barcelona + piloto verde en el techo
@@ -692,6 +701,20 @@ export class VoxelMeshBuilder {
         mat: MAT_ACTOR, rotZ: yaw, group: g,
       });
     }
+  }
+
+  /**
+   * Barco fluvial turístico iluminado para el Guadalquivir y la Ría de Bilbao.
+   */
+  riverboat(x, y, z, yaw, time, hullRGB = [242, 244, 248], stripeRGB = [208, 56, 52], nightFactor = 0) {
+    const g = this.nextGroup();
+    const bob = Math.sin(time * 2.5 + x * 0.7) * 0.03;
+    this.box(x - 0.88, y - 0.32, z + bob, x + 0.88, y + 0.32, z + 0.22 + bob, hullRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.box(x - 0.86, y - 0.33, z + 0.14 + bob, x + 0.86, y + 0.33, z + 0.22 + bob, stripeRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.box(x - 0.55, y - 0.26, z + 0.22 + bob, x + 0.52, y + 0.26, z + 0.50 + bob, [178, 218, 242], {
+      mat: nightFactor > 0.35 ? MAT_EMISSIVE : MAT_GLASS, param: nightFactor > 0.35 ? 0.55 * nightFactor : 0.7, rotZ: yaw, group: g,
+    });
+    this.box(x - 0.58, y - 0.28, z + 0.50 + bob, x + 0.55, y + 0.28, z + 0.58 + bob, hullRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
   }
 
   getSlice() {

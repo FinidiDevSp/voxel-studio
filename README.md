@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🇪🇸 Voxel Studio 2.1 — Ciudades de España
+# 🇪🇸 Voxel Studio 2.2 — Ciudades de España
 
 ### Dioramas modulares ensamblables en pixel art 3D fino (WebGL2 nativo · 0 dependencias)
 
-**Madrid 3×3 + Barcelona 3×3 · 18 piezas animadas con clima reactivo y faros nocturnos · 0 librerías · 0 sprites · 0 build**
+**Madrid · Barcelona · Sevilla · Bilbao (36 piezas animadas) · Clima reactivo y faros nocturnos · 0 librerías · 0 sprites · 0 build**
 
 [![Demo en vivo](https://img.shields.io/badge/Demo%20en%20vivo-GitHub%20Pages-16a34a?style=for-the-badge)](https://finididevsp.github.io/voxel-studio/)
 [![Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-c60b1e?style=for-the-badge)](README.md)
@@ -13,16 +13,18 @@
 [![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-f7df1e?style=flat-square&logo=javascript&logoColor=000)](src/webgl-voxel.js)
 [![WebGL2](https://img.shields.io/badge/Motor-WebGL2%20Nativo%20MRT-8b5cf6?style=flat-square)](#arquitectura-del-motor-v20)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencias-0-22c55e?style=flat-square)](#inicio-rápido)
-[![Modular Cities](https://img.shields.io/badge/Ciudades-Madrid%20%2B%20Barcelona%203×3-f97316?style=flat-square)](#madrid-33--los-9-tiles-animados)
+[![Modular Cities](https://img.shields.io/badge/Ciudades-4%20Ciudades%203×3-f97316?style=flat-square)](#madrid-33--los-9-tiles-animados)
 [![License: MIT](https://img.shields.io/badge/Licencia-MIT-0ea5e9?style=flat-square)](LICENSE)
 
 <br>
 
-![Voxel Studio 2.1 — Madrid 3×3 al atardecer (Hora Dorada)](assets/madrid-tarde-3x3.png)
+![Voxel Studio 2.2 — Sevilla 3×3 al atardecer (La Giralda, Plaza de España, Setas y Guadalquivir)](assets/sevilla-tarde-3x3.png)
 
-![Voxel Studio 2.1 — Barcelona 3×3 al atardecer (Hora Dorada)](assets/barcelona-tarde-3x3.png)
+![Voxel Studio 2.2 — Bilbao 3×3 de noche (Guggenheim, San Mamés rojo, Artxanda y Puente Colgante)](assets/bilbao-noche-3x3.png)
 
-![Voxel Studio 2.1 — 9 piezas modulares de Barcelona separadas en luz de día](assets/barcelona-separado-dia.png)
+![Voxel Studio 2.2 — Madrid 3×3 al atardecer (Hora Dorada)](assets/madrid-tarde-3x3.png)
+
+![Voxel Studio 2.2 — Barcelona 3×3 al atardecer (Hora Dorada)](assets/barcelona-tarde-3x3.png)
 
 *Capturas nativas `1920×1080` exportadas directamente desde el motor (`📷`) sin sprites ni librerías externas.*
 
@@ -81,6 +83,22 @@ Cada pieza mide `12×12` unidades de mundo y comparte conectores de avenida, ace
 | **SO `(-1, +1)`** | **Las Ramblas & Colón** | Paseo arbolado con puestos de flores y columna de Colón centrada en su rotonda | Taxis negros/amarillos, autobús rojo y paseo central |
 | **Sur `(0, +1)`** | **Port Vell & Teleférico** | Mar Mediterráneo continuo, Rambla de Mar de madera y Torre de Jaume I | Cabina roja del teleférico cruzando por el aire y veleros |
 | **SE `(+1, +1)`** | **Barceloneta & Torre Vela** | Playa dorada con sombrillas, mar continuo, Torre de Sant Sebastià y silueta de vela | Veleros mediterráneos, paseo marítimo y luces nocturnas |
+
+---
+
+## 🍊 Sevilla 3×3 — Los 9 tiles animados (`v2.2`)
+
+- **Centro:** **La Giralda & Catedral** (torre almohade con Giraldillo dorado girando, Patio de los Naranjos y Metrocentro).
+- **Norte:** **Setas de Sevilla** (pasarela panorámica con visitantes), **Real Alcázar & Barrio de Santa Cruz** (muralla almenada y estanque) y **Plaza de España** (semicírculo con dos torres barrocas, canal turquesa y barquita).
+- **Centro Oeste/Este:** **Plaza de la Maestranza** (fachada blanca, albero y Puerta del Príncipe) y **Parque de María Luisa** (estanque y pabellón de azulejos).
+- **Río Guadalquivir continuo (fila delantera):** **Puente y Barrio de Triana**, **Torre del Oro** y **Puente del Alamillo** con barcos fluviales navegando de extremo a extremo.
+
+## 🌉 Bilbao 3×3 — Los 9 tiles animados (`v2.2`)
+
+- **Centro:** **Museo Guggenheim, Puppy & Araña** (volúmenes de titanio plateado-dorado, estanque con fuentes de fuego nocturnas y perro floral).
+- **Norte:** **Monte Artxanda** (**funicular rojo animado** subiendo la ladera verde), **Torre Iberdrola** (oficinas iluminadas de noche) y **Casco Viejo & Begoña** (miradores blancos vascos).
+- **Centro Oeste/Este:** **Estadio de San Mamés** (anillo exterior iluminado en rojo vibrante de noche) y **Teatro Arriaga & Arenal** (cúpulas verdes de cobre y quiosco).
+- **Ría de Bilbao continua (fila delantera):** **Palacio Euskalduna & Grúa Carola**, **Puente Zubizuri** (arco blanco inclinado) y **Puente Colgante de Vizcaya** (**barquilla transbordadora cruzando animada de orilla a orilla**), con tranvía verde, Bilbobus rojo y barcos por la Ría.
 
 ---
 

@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🇪🇸 Voxel Studio 2.1 — Cities of Spain
+# 🇪🇸 Voxel Studio 2.2 — Cities of Spain
 
 ### Modular assembling fine pixel-art 3D dioramas (Pure Native WebGL2 · 0 Dependencies)
 
-**Madrid 3×3 + Barcelona 3×3 · 18 animated tiles with reactive weather & night headlights · 0 libraries · 0 sprites · 0 build step**
+**Madrid · Barcelona · Seville · Bilbao (36 animated tiles) · Reactive weather & night headlights · 0 libraries · 0 sprites · 0 build step**
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-16a34a?style=for-the-badge)](https://finididevsp.github.io/voxel-studio/)
 [![Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-c60b1e?style=for-the-badge)](README.md)
@@ -13,16 +13,18 @@
 [![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-f7df1e?style=flat-square&logo=javascript&logoColor=000)](src/webgl-voxel.js)
 [![WebGL2](https://img.shields.io/badge/Engine-Pure%20WebGL2%20MRT-8b5cf6?style=flat-square)](#engine-architecture-v20)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-22c55e?style=flat-square)](#quick-start)
-[![Modular Cities](https://img.shields.io/badge/Cities-Madrid%20%2B%20Barcelona%203×3-f97316?style=flat-square)](#madrid-33--9-animated-tiles)
+[![Modular Cities](https://img.shields.io/badge/Cities-4%20Cities%203×3-f97316?style=flat-square)](#madrid-33--9-animated-tiles)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0ea5e9?style=flat-square)](LICENSE)
 
 <br>
 
-![Voxel Studio 2.1 — Madrid 3×3 at Golden Hour](assets/madrid-tarde-3x3.png)
+![Voxel Studio 2.2 — Seville 3×3 at Golden Hour](assets/sevilla-tarde-3x3.png)
 
-![Voxel Studio 2.1 — Barcelona 3×3 at Golden Hour](assets/barcelona-tarde-3x3.png)
+![Voxel Studio 2.2 — Bilbao 3×3 at night](assets/bilbao-noche-3x3.png)
 
-![Voxel Studio 2.1 — 9 modular Barcelona tiles separated in daylight](assets/barcelona-separado-dia.png)
+![Voxel Studio 2.2 — Madrid 3×3 at Golden Hour](assets/madrid-tarde-3x3.png)
+
+![Voxel Studio 2.2 — Barcelona 3×3 at Golden Hour](assets/barcelona-tarde-3x3.png)
 
 *Native `1920×1080` captures exported directly from the engine (`📷`) — zero external sprites or libraries.*
 
