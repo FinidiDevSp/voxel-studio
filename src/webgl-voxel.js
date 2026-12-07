@@ -538,13 +538,19 @@ export class VoxelMeshBuilder {
       }
     };
 
-    if (type === 'bus' || type === 'bcn-bus' || type === 'sev-bus' || type === 'tram') {
+    if (type === 'bus' || type === 'bcn-bus' || type === 'sev-bus' || type === 'val-bus' || type === 'grx-bus' || type === 'tram') {
       const busCol = type === 'bcn-bus' ? [204, 44, 48]
         : type === 'sev-bus' ? [232, 118, 38]
+        : type === 'val-bus' ? [196, 36, 46]
+        : type === 'grx-bus' ? [216, 46, 52]
         : type === 'tram' ? [56, 152, 92]
         : [42, 118, 212];
       const halfLen = type === 'tram' ? 1.18 : 0.88;
       localBox(-halfLen, -0.34, 0.08, halfLen, 0.34, 0.64, busCol, MAT_ACTOR);
+      if (type === 'val-bus' || type === 'grx-bus') {
+        // Franja blanca característica EMT Valencia / Granada
+        localBox(-halfLen + 0.02, -0.352, 0.22, halfLen - 0.02, 0.352, 0.31, [244, 242, 238], MAT_ACTOR);
+      }
       localBox(-halfLen + 0.06, -0.35, 0.34, halfLen - 0.06, 0.35, 0.56, [186, 224, 248], MAT_GLASS, 0.9);
       localBox(-halfLen + 0.04, -0.30, 0.64, halfLen - 0.04, 0.30, 0.70, isSnow ? [242, 248, 255] : [238, 242, 248], MAT_ACTOR);
       localBox(halfLen - 0.02, -0.26, 0.16, halfLen + 0.05, -0.14, 0.28, [255, 248, 202], MAT_EMISSIVE, 0.95);
@@ -558,7 +564,9 @@ export class VoxelMeshBuilder {
     const isMadTaxi = type === 'taxi';
     const isBcnTaxi = type === 'bcn-taxi';
     const isSevTaxi = type === 'sev-taxi';
-    const bodyRGB = (isMadTaxi || isSevTaxi)
+    const isGrxTaxi = type === 'grx-taxi';
+    const isValTaxi = type === 'val-taxi';
+    const bodyRGB = (isMadTaxi || isSevTaxi || isGrxTaxi || isValTaxi)
       ? [244, 242, 238]
       : isBcnTaxi ? [34, 38, 46]
       : type === 'red' ? [198, 64, 58]
@@ -577,6 +585,14 @@ export class VoxelMeshBuilder {
     } else if (isSevTaxi) {
       // Franja amarilla característica del taxi de Sevilla + piloto verde
       localBox(-0.10, -0.295, 0.14, 0.14, 0.295, 0.27, [242, 196, 44], MAT_ACTOR);
+      localBox(-0.04, -0.09, 0.52, 0.06, 0.09, 0.59, [96, 244, 132], MAT_EMISSIVE, 0.78);
+    } else if (isGrxTaxi) {
+      // Franja verde característica del taxi de Granada + piloto verde
+      localBox(-0.12, -0.295, 0.14, 0.14, 0.295, 0.27, [48, 162, 78], MAT_ACTOR);
+      localBox(-0.04, -0.09, 0.52, 0.06, 0.09, 0.59, [96, 244, 132], MAT_EMISSIVE, 0.78);
+    } else if (isValTaxi) {
+      // Taxi blanco valenciano con piloto verde + detalle azul
+      localBox(-0.08, -0.295, 0.15, 0.10, 0.295, 0.24, [42, 118, 206], MAT_ACTOR);
       localBox(-0.04, -0.09, 0.52, 0.06, 0.09, 0.59, [96, 244, 132], MAT_EMISSIVE, 0.78);
     } else if (isBcnTaxi) {
       // Puertas amarillas icónicas del taxi de Barcelona + piloto verde en el techo
@@ -717,6 +733,154 @@ export class VoxelMeshBuilder {
     this.box(x - 0.58, y - 0.28, z + 0.50 + bob, x + 0.55, y + 0.28, z + 0.58 + bob, hullRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
   }
 
+  /**
+   * Barca tradicional albuferenca (madera estrecha + barquero con pértiga).
+   */
+  albuferaBoat(x, y, z, yaw, time) {
+    const g = this.nextGroup();
+    const bob = Math.sin(time * 2.4 + x) * 0.022;
+    this.box(x - 0.72, y - 0.18, z + bob, x + 0.72, y + 0.18, z + 0.14 + bob, [132, 82, 46], {
+      mat: MAT_ACTOR, topColor: [176, 128, 78], rotZ: yaw, group: g,
+    });
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const bx = x - 0.36 * cos, by = y - 0.36 * sin;
+    this.box(bx - 0.08, by - 0.08, z + 0.14 + bob, bx + 0.08, by + 0.08, z + 0.42 + bob, [242, 238, 224], { mat: MAT_ACTOR, group: g });
+    this.box(bx - 0.06, by - 0.06, z + 0.42 + bob, bx + 0.06, by + 0.06, z + 0.54 + bob, [238, 198, 162], { mat: MAT_ACTOR, group: g });
+    // Sombrero de paja + pértiga
+    this.box(bx - 0.12, by - 0.12, z + 0.53 + bob, bx + 0.12, by + 0.12, z + 0.58 + bob, [236, 206, 126], { mat: MAT_ACTOR, group: g });
+    const tilt = Math.sin(time * 2.2) * 0.18;
+    this.box(bx + 0.06, by + 0.12, z + 0.02 + bob, bx + 0.11, by + 0.17, z + 0.96 + bob, [196, 152, 92], { mat: MAT_ACTOR, skewX: tilt, group: g });
+  }
+
+  /**
+   * Ave / gaviota voxel 3D planeando con aleteo suave.
+   */
+  bird(x, y, z, yaw, phase, bodyRGB = [246, 248, 252], wingTipRGB = [178, 188, 204]) {
+    const g = this.nextGroup();
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const flap = Math.sin(phase) * 0.11;
+    // Cuerpo
+    this.box(x - 0.16, y - 0.06, z - 0.04, x + 0.16, y + 0.06, z + 0.05, bodyRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    // Ala izquierda y derecha animadas
+    const lx = x - sin * 0.22, ly = y + cos * 0.22;
+    const rx = x + sin * 0.22, ry = y - cos * 0.22;
+    this.box(lx - 0.09, ly - 0.14, z + flap, lx + 0.09, ly + 0.14, z + 0.06 + flap, wingTipRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.box(rx - 0.09, ry - 0.14, z + flap, rx + 0.09, ry + 0.14, z + 0.06 + flap, wingTipRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+  }
+
+  /**
+   * Bandada de aves voxel sobrevolando en círculos/ochos una zona de la ciudad.
+   */
+  birdFlock(cx, cy, cz, radius, time, count = 4, speed = 0.42, seed = 0) {
+    for (let i = 0; i < count; i++) {
+      const ang = time * speed + seed + i * (Math.PI * 2 / count) * 0.38;
+      const r = radius * (0.82 + 0.18 * Math.sin(time * 0.7 + i * 2.1));
+      const bx = cx + Math.cos(ang) * r;
+      const by = cy + Math.sin(ang) * r * 0.78;
+      const bz = cz + Math.sin(time * 1.4 + i * 1.7) * 0.55;
+      const dx = -Math.sin(ang) * r;
+      const dy = Math.cos(ang) * r * 0.78;
+      const yaw = Math.atan2(dy, dx);
+      this.bird(bx, by, bz, yaw, time * 8.5 + i * 1.9);
+    }
+  }
+
+  /**
+   * Chorros parabólicos 3D de fuente de agua (partículas voxel animadas).
+   */
+  fountainJets(cx, cy, z0, time, radius = 0.65, height = 0.95, count = 6, boost = 0) {
+    const g = this.nextGroup();
+    const h = height * (1 + boost * 0.45);
+    const dropsPerJet = 4;
+    for (let j = 0; j < count; j++) {
+      const ang = (j / count) * Math.PI * 2 + 0.3;
+      const dx = Math.cos(ang) * radius;
+      const dy = Math.sin(ang) * radius;
+      for (let d = 0; d < dropsPerJet; d++) {
+        const u = (time * (1.25 + boost * 0.5) + d / dropsPerJet + j * 0.13) % 1;
+        const px = cx + dx * u;
+        const py = cy + dy * u;
+        const pz = z0 + 4 * h * u * (1 - u);
+        const sz = u < 0.75 ? 0.075 : 0.095;
+        const col = u > 0.78 ? [232, 248, 255] : [132, 224, 246];
+        this.box(px - sz, py - sz, pz - sz, px + sz, py + sz, pz + sz, col, { mat: MAT_EMISSIVE, param: 0.38, group: g });
+      }
+    }
+  }
+
+  /**
+   * Espectáculo de fuegos artificiales voxel 3D con luces puntuales reales sobre la ciudad.
+   */
+  fireworks(time, launches, nightFactor = 1.0) {
+    if (nightFactor < 0.15) return;
+    const g = this.nextGroup();
+    const palettes = [
+      [255, 214, 78],
+      [255, 84, 128],
+      [78, 232, 255],
+      [118, 255, 146],
+      [255, 138, 64],
+      [204, 126, 255],
+    ];
+    for (let idx = 0; idx < launches.length; idx++) {
+      const L = launches[idx];
+      const period = L.period || 3.4;
+      const localT = (time + (L.offset || idx * 1.13)) % period;
+      const col = palettes[(idx + Math.floor((time + (L.offset || 0)) / period)) % palettes.length];
+      const riseDur = 0.72;
+      const burstDur = 1.65;
+      const bx = L.x, by = L.y, zBase = L.z0 || 1.2, zPeak = L.zPeak || 9.2;
+
+      if (localT < riseDur) {
+        // Cohete ascendiendo con estela dorada
+        const u = localT / riseDur;
+        const ez = zBase + (zPeak - zBase) * (1 - (1 - u) * (1 - u));
+        this.box(bx - 0.12, by - 0.12, ez - 0.12, bx + 0.12, by + 0.12, ez + 0.16, [255, 244, 192], { mat: MAT_EMISSIVE, param: 1.0, group: g });
+        for (let t = 1; t <= 4; t++) {
+          const tu = Math.max(0, u - t * 0.055);
+          const tz = zBase + (zPeak - zBase) * (1 - (1 - tu) * (1 - tu));
+          const s = 0.08 * (1 - t * 0.16);
+          this.box(bx - s, by - s, tz - s, bx + s, by + s, tz + s, [255, 188, 86], { mat: MAT_EMISSIVE, param: 0.8 - t * 0.15, group: g });
+        }
+      } else if (localT < riseDur + burstDur) {
+        // Explosión esférica voxel 3D + luz dinámica coloreada iluminando los edificios
+        const u = (localT - riseDur) / burstDur;
+        const rad = (L.radius || 2.8) * (0.35 + 0.85 * (1 - Math.pow(1 - u, 2.2)));
+        const grav = 1.65 * u * u;
+        const fade = Math.max(0, 1 - u * u);
+        if (fade > 0.08) {
+          this.addLight(bx, by, zPeak - grav * 0.5, 13.0, col, 1.40 * fade * nightFactor);
+        }
+        const rays = 16;
+        for (let r = 0; r < rays; r++) {
+          const phi = Math.acos(1 - 2 * ((r + 0.5) / rays));
+          const theta = Math.PI * (1 + Math.sqrt(5)) * r + idx * 1.7;
+          const dx = Math.sin(phi) * Math.cos(theta);
+          const dy = Math.sin(phi) * Math.sin(theta);
+          const dz = Math.cos(phi);
+          const px = bx + dx * rad;
+          const py = by + dy * rad;
+          const pz = zPeak + dz * rad - grav;
+          const sz = (0.12 - u * 0.05);
+          if (sz > 0.04) {
+            const sparkCol = u < 0.08 ? [255, 250, 224] : col;
+            this.box(px - sz, py - sz, pz - sz, px + sz, py + sz, pz + sz, sparkCol, {
+              mat: MAT_EMISSIVE, param: Math.max(0.25, fade), group: g,
+            });
+            // Sub-estela interior
+            const px2 = bx + dx * rad * 0.68;
+            const py2 = by + dy * rad * 0.68;
+            const pz2 = zPeak + dz * rad * 0.68 - grav * 0.72;
+            const s2 = sz * 0.65;
+            this.box(px2 - s2, py2 - s2, pz2 - s2, px2 + s2, py2 + s2, pz2 + s2, col, {
+              mat: MAT_EMISSIVE, param: Math.max(0.18, fade * 0.72), group: g,
+            });
+          }
+        }
+      }
+    }
+  }
+
   getSlice() {
     return this.data.subarray(0, this.vertCount * FLOATS_PER_VERT);
   }
@@ -760,6 +924,7 @@ uniform mat4 uLightVP;
 uniform vec3 uTileOffset;
 uniform float uTime;
 uniform vec3 uCamForward;
+uniform float uReflectZ;
 
 out vec3 vWorldPos;
 out vec3 vNormal;
@@ -767,18 +932,24 @@ out vec3 vColor;
 out vec3 vMat;
 out vec4 vLightPos;
 out float vLinearDepth;
+out float vOrigZ;
 
 void main() {
-  vec3 wp = aPos + uTileOffset;
+  vec3 origWp = aPos + uTileOffset;
   if (abs(aMat.x - 6.0) < 0.25) {
-    float sway = sin(uTime * 1.9 + wp.x * 0.7 + wp.y * 0.5) * 0.045 * max(0.0, wp.z - 0.6);
-    wp.x += sway;
+    float sway = sin(uTime * 1.9 + origWp.x * 0.7 + origWp.y * 0.5) * 0.045 * max(0.0, origWp.z - 0.6);
+    origWp.x += sway;
   }
-  vWorldPos = wp;
+  vOrigZ = origWp.z;
+  vec3 wp = origWp;
+  if (uReflectZ > -100.0) {
+    wp.z = 2.0 * uReflectZ - origWp.z;
+  }
+  vWorldPos = origWp;
   vNormal = normalize(aNormal);
   vColor = aColor;
   vMat = aMat;
-  vLightPos = uLightVP * vec4(wp, 1.0);
+  vLightPos = uLightVP * vec4(origWp, 1.0);
   vLinearDepth = dot(wp, uCamForward);
   gl_Position = uVP * vec4(wp, 1.0);
 }`;
@@ -792,6 +963,7 @@ in vec3 vColor;
 in vec3 vMat;
 in vec4 vLightPos;
 in float vLinearDepth;
+in float vOrigZ;
 
 layout(location=0) out vec4 outColor;
 layout(location=1) out vec4 outNormal;
@@ -799,6 +971,7 @@ layout(location=2) out vec4 outMeta;
 
 uniform sampler2D uShadowMap;
 uniform float uTime;
+uniform float uReflectZ;
 uniform vec3 uSunDir;
 uniform float uAmbient;
 uniform float uDiffuse;
@@ -857,6 +1030,8 @@ float sampleShadow(vec4 lp, vec3 n, float bayerVal) {
 void main() {
   vec3 n = normalize(vNormal);
   int mat = int(vMat.x + 0.5);
+  bool isReflPass = uReflectZ > -100.0;
+  if (isReflPass && (vOrigZ < uReflectZ + 0.03 || mat == 5 || n.z > 0.88)) discard;
   float param = vMat.y;
   float bv = bayer4(gl_FragCoord.xy);
   vec3 albedo = vColor;
@@ -944,10 +1119,10 @@ void main() {
     float lf = (hash21(cell.xy + cell.z * 13.7) - 0.5) * 0.14;
     albedo *= (1.0 + lf);
   } else if (mat == 7) {
-    // Emisivos puros (farolas, neones, reloj, faros, balizas)
+    // Emisivos puros (farolas, neones, reloj, faros, balizas, fuegos artificiales)
     float pulse = 0.92 + 0.08 * sin(uTime * 3.5 + vWorldPos.x + vWorldPos.y);
     float boost = max(0.85, uEmissiveGlow * max(0.5, param) * pulse);
-    outColor = vec4(clamp(albedo * boost, 0.0, 1.0), clamp(0.45 + param * 0.55, 0.0, 1.0));
+    outColor = vec4(clamp(albedo * boost, 0.0, 1.0), isReflPass ? 1.0 : clamp(0.45 + param * 0.55, 0.0, 1.0));
     outNormal = vec4(n * 0.5 + 0.5, 1.0);
     float nd = clamp((vLinearDepth + 50.0) / 100.0, 0.0, 0.9999);
     float dHi = floor(nd * 255.0) / 255.0;
@@ -982,10 +1157,18 @@ void main() {
     }
   }
 
-  // 2. Iluminación direccional cuantizada con desplazamiento tonal (warm lights / cool shadows)
+  // 2. Iluminación direccional cuantizada con desplazamiento tonal (warm lights / cool shadows) + sombras de nubes
   float ndl = max(0.0, dot(n, uSunDir));
   float shadow = sampleShadow(vLightPos, n, bv);
-  float litNdl = ndl * (1.0 - shadow * 0.78);
+  // Sombras suaves de nubes cruzando la ciudad durante el día
+  float cloudMask = 0.0;
+  if (!isReflPass && uNightFactor < 0.55 && uRainAmount < 0.25 && mat != 5) {
+    vec2 cp = vWorldPos.xy * 0.085 + vec2(uTime * 0.055, uTime * 0.028);
+    float cWave = sin(cp.x * 1.4 + sin(cp.y * 1.1)) * cos(cp.y * 1.25 - cos(cp.x * 0.9));
+    float cSoft = smoothstep(0.42, 0.78, cWave);
+    cloudMask = (cSoft > bv * 0.95) ? cSoft * 0.24 * (1.0 - uNightFactor * 1.6) : 0.0;
+  }
+  float litNdl = ndl * (1.0 - shadow * 0.78) * (1.0 - cloudMask);
   float rawL = uAmbient + uDiffuse * litNdl;
 
   // Cuantización fina a 7 bandas con micro-dither suave (aspecto pixel-art artesanal muy limpio)
@@ -1035,7 +1218,7 @@ void main() {
     col = mix(col, albedo * max(1.0, uEmissiveGlow), emissive * 0.85);
   }
 
-  outColor = vec4(clamp(col, 0.0, 1.0), emissive);
+  outColor = vec4(clamp(col, 0.0, 1.0), isReflPass ? 1.0 : emissive);
   outNormal = vec4(n * 0.5 + 0.5, 1.0);
   float nd = clamp((vLinearDepth + 50.0) / 100.0, 0.0, 0.9999);
   float dHi = floor(nd * 255.0) / 255.0;
@@ -1060,6 +1243,7 @@ out vec4 fragColor;
 uniform sampler2D uColorTex;
 uniform sampler2D uNormalTex;
 uniform sampler2D uMetaTex;
+uniform sampler2D uReflTex;
 
 uniform vec2 uRes;
 uniform float uTime;
@@ -1077,6 +1261,8 @@ uniform float uBloomStrength;
 uniform int uWeather; // 0=clear, 1=rain, 2=snow
 uniform float uNightFactor;
 uniform int uCRT;
+uniform float uMistAmount;
+uniform vec3 uMistColor;
 
 float bayer4(vec2 p) {
   int x = int(mod(p.x, 4.0));
@@ -1221,7 +1407,23 @@ void main() {
     bool isActor = abs(mat0 - 8.0) < 0.4;
     bool isWater = abs(mat0 - 5.0) < 0.4;
 
-    if (!isEmissive && !isWater) {
+    if (isWater) {
+      // 1b. Reflejo planar 3D pixel-art ondulado sobre ríos, estanques y costa
+      float waveShift = floor(sin(px.y * 0.42 + uTime * 3.6 + px.x * 0.05) * 2.1 + 0.5) * invRes.x;
+      vec4 refl = texture(uReflTex, clamp(vUV + vec2(waveShift, 0.0), vec2(0.002), vec2(0.998)));
+      float reflK = mix(0.46, 0.68, uNightFactor);
+      if (refl.a > 0.5) {
+        vec3 tintedRefl = refl.rgb * mix(vec3(0.84, 0.94, 1.0), vec3(0.92, 0.95, 1.04), uNightFactor);
+        col = mix(col, tintedRefl, reflK);
+      } else {
+        vec3 skyRefl = renderSky(vec2(px.x, uRes.y - px.y), vec2(vUV.x, 1.0 - vUV.y), bv);
+        col = mix(col, skyRefl, mix(0.20, 0.34, uNightFactor));
+      }
+      // Línea fina de espuma/orilla donde el agua toca muros o muelles
+      if (behindObj || silhouetteOut) {
+        col = mix(col, vec3(0.86, 0.96, 1.0), 0.24 * (1.0 - uNightFactor * 0.5));
+      }
+    } else if (!isEmissive) {
       if (silhouetteOut || depthEdge || (isActor && groupEdge)) {
         // Silueta exterior / separación de profundidad muy fina y limpia
         float k = isActor ? 0.86 : 0.94;
@@ -1235,6 +1437,16 @@ void main() {
       } else if (normalCrease) {
         // Arista interior sutil entre caras de un mismo volumen
         col *= mix(vec3(1.0), uOutlineMul, 0.36);
+      }
+    }
+
+    // 1c. Perspectiva aérea / neblina atmosférica sutil por profundidad
+    if (uMistAmount > 0.01 && !isEmissive) {
+      float distF = clamp((d0 - 0.50) * 2.1, 0.0, 1.0);
+      float mist = distF * distF * uMistAmount;
+      if (mist > 0.01) {
+        float qMist = floor(mist * 8.0 + (bv - 0.5) * 0.5) / 8.0;
+        col = mix(col, uMistColor, clamp(qMist, 0.0, 0.42));
       }
     }
   }
@@ -1389,17 +1601,17 @@ export class WebGLVoxelEngine {
 
     this.uShadow = this._getUniforms(this.shadowProg, ['uLightVP', 'uTileOffset', 'uTime']);
     this.uGeom = this._getUniforms(this.geomProg, [
-      'uVP', 'uLightVP', 'uTileOffset', 'uTime', 'uCamForward', 'uShadowMap',
+      'uVP', 'uLightVP', 'uTileOffset', 'uTime', 'uCamForward', 'uReflectZ', 'uShadowMap',
       'uSunDir', 'uAmbient', 'uDiffuse', 'uShadowTint', 'uShadowShift',
       'uHighlightTint', 'uHighlightShift', 'uCastShadowMul', 'uShadowStrength',
       'uLightBoost', 'uEmissiveGlow', 'uNightFactor', 'uSnowAmount', 'uRainAmount',
       'uLightCount', 'uLightPosRad', 'uLightColInt',
     ]);
     this.uPost = this._getUniforms(this.postProg, [
-      'uColorTex', 'uNormalTex', 'uMetaTex', 'uRes', 'uTime',
+      'uColorTex', 'uNormalTex', 'uMetaTex', 'uReflTex', 'uRes', 'uTime',
       'uBgTop', 'uBgMid', 'uBgBottom', 'uCloudLight', 'uCloudShade', 'uSunGlow',
       'uSkyMode', 'uOutlineMul', 'uRimColor', 'uRimStrength',
-      'uBloomStrength', 'uWeather', 'uNightFactor', 'uCRT',
+      'uBloomStrength', 'uWeather', 'uNightFactor', 'uCRT', 'uMistAmount', 'uMistColor',
     ]);
 
     this.emptyVAO = gl.createVertexArray();
@@ -1497,6 +1709,9 @@ export class WebGLVoxelEngine {
       gl.deleteTexture(this.normalTex);
       gl.deleteTexture(this.metaTex);
       gl.deleteRenderbuffer(this.depthRB);
+      gl.deleteFramebuffer(this.reflFBO);
+      gl.deleteTexture(this.reflTex);
+      gl.deleteRenderbuffer(this.reflDepthRB);
     }
     this.w = w;
     this.h = h;
@@ -1518,6 +1733,18 @@ export class WebGLVoxelEngine {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, this.metaTex, 0);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depthRB);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]);
+
+    // FBO de reflejos planares 3D en agua (resolución pixel-art nativa)
+    this.reflTex = this._makeTex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    this.reflDepthRB = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, this.reflDepthRB);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+
+    this.reflFBO = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.reflFBO);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.reflTex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.reflDepthRB);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -1544,9 +1771,37 @@ export class WebGLVoxelEngine {
   }
 
   /**
-   * Renderiza el mundo completo (tiles estáticos con offset + malla dinámica animada + luces + cielo + post).
+   * Intersección exacta entre un clic de pantalla (ndcX, ndcY en [-1, 1]) y el plano horizontal z = zPlane.
    */
-  render({ camera, theme, weather = 'clear', time = 0, staticDraws = [], dynamicBuilder = null, extraLights = [] }) {
+  pickGround(ndcX, ndcY, camera, zPlane = 0.6) {
+    const aspect = this.w / this.h;
+    const halfH = camera.orthoHalfH ?? 14.0;
+    const halfW = halfH * aspect;
+    const yaw = camera.yaw ?? Math.PI * 0.25;
+    const pitch = camera.pitch ?? 0.60;
+    const target = camera.target || [0, 0, 1.0];
+    const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+    // Vector hacia cámara (Z_cam)
+    const zx = Math.sin(yaw) * cosP, zy = Math.cos(yaw) * cosP, zz = sinP;
+    // Right = normalize(up × Z_cam) con up=(0,0,1)
+    let rx = -zy, ry = zx;
+    const rLen = Math.hypot(rx, ry) || 1;
+    rx /= rLen; ry /= rLen;
+    // Up_cam = Z_cam × Right
+    const ux = -zz * ry, uy = zz * rx, uz = zx * ry - zy * rx;
+    // Punto en el plano de la cámara (target + offset ortográfico)
+    const ox = target[0] + rx * (ndcX * halfW) + ux * (ndcY * halfH);
+    const oy = target[1] + ry * (ndcX * halfW) + uy * (ndcY * halfH);
+    const oz = target[2] + uz * (ndcY * halfH);
+    // Rayo ortográfico en dirección camForward = (-zx, -zy, -zz)
+    const t = (zPlane - oz) / (-zz);
+    return [ox - zx * t, oy - zy * t];
+  }
+
+  /**
+   * Renderiza el mundo completo (tiles estáticos con offset + malla dinámica animada + reflejos planares + luces + cielo + post).
+   */
+  render({ camera, theme, weather = 'clear', time = 0, staticDraws = [], dynamicBuilder = null, extraLights = [], waterLevel = 0.18, mistBoost = 0 }) {
     const gl = this.gl;
     const aspect = this.w / this.h;
     const halfH = camera.orthoHalfH ?? 14.0;
@@ -1651,6 +1906,7 @@ export class WebGLVoxelEngine {
     gl.uniformMatrix4fv(this.uGeom.uLightVP, false, lightVP);
     gl.uniform1f(this.uGeom.uTime, time);
     gl.uniform3fv(this.uGeom.uCamForward, camForward);
+    gl.uniform1f(this.uGeom.uReflectZ, -999.0);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
@@ -1677,19 +1933,33 @@ export class WebGLVoxelEngine {
       gl.uniform4fv(this.uGeom.uLightColInt, this.lightColIntBuf);
     }
 
-    for (const d of staticDraws) {
-      if (!d.visible || !d.mesh || d.mesh.vertCount === 0) continue;
-      gl.uniform3f(this.uGeom.uTileOffset, d.offset[0], d.offset[1], d.offset[2]);
-      gl.bindVertexArray(d.mesh.vao);
-      gl.drawArrays(gl.TRIANGLES, 0, d.mesh.vertCount);
-    }
-    if (dynVerts > 0) {
-      gl.uniform3f(this.uGeom.uTileOffset, 0, 0, 0);
-      gl.bindVertexArray(this.dynVAO);
-      gl.drawArrays(gl.TRIANGLES, 0, dynVerts);
-    }
+    const drawAllGeom = () => {
+      for (const d of staticDraws) {
+        if (!d.visible || !d.mesh || d.mesh.vertCount === 0) continue;
+        gl.uniform3f(this.uGeom.uTileOffset, d.offset[0], d.offset[1], d.offset[2]);
+        gl.bindVertexArray(d.mesh.vao);
+        gl.drawArrays(gl.TRIANGLES, 0, d.mesh.vertCount);
+      }
+      if (dynVerts > 0) {
+        gl.uniform3f(this.uGeom.uTileOffset, 0, 0, 0);
+        gl.bindVertexArray(this.dynVAO);
+        gl.drawArrays(gl.TRIANGLES, 0, dynVerts);
+      }
+    };
 
-    /* ---------- PASO 3: POST-PROCESO PIXEL-ART + CIELO + BLOOM ---------- */
+    drawAllGeom();
+
+    /* ---------- PASO 2B: REFLEJOS PLANARES 3D EN AGUA ---------- */
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.reflFBO);
+    gl.viewport(0, 0, this.w, this.h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.cullFace(gl.FRONT);
+    gl.uniform1f(this.uGeom.uReflectZ, waterLevel);
+    drawAllGeom();
+    gl.cullFace(gl.BACK);
+
+    /* ---------- PASO 3: POST-PROCESO PIXEL-ART + REFLEJOS + NIEBLA + BLOOM ---------- */
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.w, this.h);
     gl.disable(gl.DEPTH_TEST);
@@ -1705,6 +1975,9 @@ export class WebGLVoxelEngine {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.metaTex);
     gl.uniform1i(this.uPost.uMetaTex, 2);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, this.reflTex);
+    gl.uniform1i(this.uPost.uReflTex, 3);
 
     gl.uniform2f(this.uPost.uRes, this.w, this.h);
     gl.uniform1f(this.uPost.uTime, time);
@@ -1725,6 +1998,14 @@ export class WebGLVoxelEngine {
     gl.uniform1i(this.uPost.uWeather, weather === 'snow' ? 2 : (weather === 'rain' || weather === 'storm') ? 1 : 0);
     gl.uniform1f(this.uPost.uNightFactor, theme.nightFactor);
     gl.uniform1i(this.uPost.uCRT, theme.monoRamp ? 1 : 0);
+
+    // Neblina atmosférica sutil (cálida en atardecer, fresca alpina/lluvia/nieve en montaña o ríos)
+    const baseMist = weather === 'rain' ? 0.34 : weather === 'snow' ? 0.28 : theme.skyMode === 'sunset' ? 0.20 : theme.skyMode === 'night' ? 0.14 : 0.12;
+    gl.uniform1f(this.uPost.uMistAmount, Math.min(0.45, baseMist + mistBoost));
+    const mistRGB = weather === 'rain' ? [150, 174, 204]
+      : weather === 'snow' ? [216, 228, 244]
+      : theme.bgBottom;
+    gl.uniform3f(this.uPost.uMistColor, mistRGB[0] / 255, mistRGB[1] / 255, mistRGB[2] / 255);
 
     gl.bindVertexArray(this.emptyVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

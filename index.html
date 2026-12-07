@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Voxel Studio 2.2 · Ciudades de España (Madrid, Barcelona, Sevilla y Bilbao 3×3)</title>
+<title>Voxel Studio 3.0 · 6 Ciudades de España &amp; Mezcla tu España (WebGL2)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%2312141c'/><rect x='3' y='3' width='10' height='10' fill='%23e8be58'/></svg>">
 <style>
   :root {
     --bar-bg: rgba(15, 19, 32, 0.95);
@@ -37,7 +38,7 @@
     transition: background .25s ease;
   }
 
-  body.clean #bar, body.clean .cell-badge, body.clean #city-hud { display: none !important; }
+  body.clean #bar, body.clean .cell-badge, body.clean #city-hud, body.clean #mix-panel { display: none !important; }
   body.clean #stage { height: 100vh; padding: 0; }
 
   #bar {
@@ -69,7 +70,7 @@
     font-weight: 800;
   }
   .brand small { color: var(--muted); font-weight: 400; }
-  @media (max-width: 1460px) { .brand small { display: none; } }
+  @media (max-width: 1580px) { .brand small { display: none; } }
 
   .groups {
     display: flex;
@@ -105,6 +106,8 @@
     border-color: var(--btn-active-bg);
     font-weight: 600;
   }
+  .btn.mix-btn { border-color: rgba(232, 190, 88, 0.55); }
+  .btn.mix-btn.active { background: #e8be58; color: #12141c; border-color: #e8be58; }
   .btn.recording {
     background: #dc2626;
     color: #fff;
@@ -198,21 +201,91 @@
     color: #fff6ce;
     border: 1px solid rgba(232, 190, 88, 0.45);
     pointer-events: none;
+    z-index: 5;
   }
+  #mix-panel {
+    position: absolute;
+    left: 16px;
+    bottom: 14px;
+    width: 246px;
+    padding: 8px 10px;
+    background: rgba(12, 15, 26, 0.90);
+    color: #eef2ff;
+    border: 1px solid rgba(232, 190, 88, 0.55);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 6;
+    user-select: none;
+  }
+  #mix-panel.hidden { display: none; }
+  .mix-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 11px;
+    color: #fff0b8;
+  }
+  .mix-mini {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+  }
+  .mix-cell {
+    padding: 4px 2px;
+    font-size: 9.5px;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #dce4ff;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mix-cell:hover { border-color: #e8be58; }
+  .mix-cell.selected {
+    background: #e8be58;
+    color: #12141c;
+    border-color: #fff0b8;
+    font-weight: 800;
+  }
+  .mix-row {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  #mix-panel select {
+    width: 100%;
+    background: #14192b;
+    color: #eef2ff;
+    border-color: rgba(232, 190, 88, 0.45);
+  }
+  #mix-panel .btn {
+    background: rgba(255, 255, 255, 0.07);
+    color: #eef2ff;
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+  #mix-panel .btn:hover { border-color: #e8be58; }
 </style>
 </head>
 <body>
   <header id="bar">
     <div class="brand">
-      VOXEL STUDIO <span class="ver">v2.2</span>
-      <small>4 Ciudades · WebGL2 Pixel-Art</small>
+      VOXEL STUDIO <span class="ver">v3.0</span>
+      <small>6 Ciudades · Reflejos · Mezcla tu España</small>
     </div>
     <div class="groups">
-      <div class="grp" title="Ciudades y vistas">
+      <div class="grp" title="Ciudades y modos">
         <button class="btn" data-city="madrid">MAD</button>
         <button class="btn" data-city="barcelona">BCN</button>
         <button class="btn" data-city="sevilla">SEV</button>
         <button class="btn" data-city="bilbao">BIO</button>
+        <button class="btn" data-city="valencia">VLC</button>
+        <button class="btn" data-city="granada">GRX</button>
+        <button class="btn mix-btn" data-view="mix" title="Mezcla tu España: combina cualquier pieza de las 6 ciudades">MIX</button>
         <button class="btn" data-view="reel">Reel</button>
         <button class="btn" data-view="gallery">v1</button>
       </div>
@@ -220,7 +293,7 @@
       <div class="grp" id="grp-city" title="Ensamblado modular y monumentos">
         <button class="btn" data-assemble="assembled">3×3</button>
         <button class="btn" data-assemble="exploded">Separar</button>
-        <button class="btn" data-assemble="single">Km 0</button>
+        <button class="btn" data-assemble="single">Centro</button>
         <select id="tile-select" aria-label="Enfocar monumento"></select>
       </div>
 
@@ -250,13 +323,14 @@
         <button class="btn" data-weather="snow">Nieve</button>
       </div>
 
-      <div class="grp" title="Cámara, acción y exportación 1080p">
+      <div class="grp" title="Cámara, fuegos artificiales y exportación 1080p">
         <button class="btn" id="btn-rot-l" title="Rotar -45°">⟲</button>
         <button class="btn" id="btn-rot-r" title="Rotar +45°">⟳</button>
         <button class="btn" id="btn-orbit" title="Órbita automática">↻</button>
+        <button class="btn" id="btn-fireworks" title="Fuegos artificiales 3D (mejor de noche)">🎆</button>
         <button class="btn" id="btn-res" title="Alternar densidad fina (960×540) / Retro (640×360)">HD</button>
-        <button class="btn" id="btn-action" title="Activar campanadas, chorros y tren">⚡</button>
-        <button class="btn" id="btn-png" title="Exportar captura PNG nativa 1920×1080">📷</button>
+        <button class="btn" id="btn-action" title="Activar fuentes, campanadas y tren">⚡</button>
+        <button class="btn" id="btn-png" title="Exportar postal PNG nativa 1920×1080">📷</button>
         <button class="btn" id="btn-rec" title="Grabar vídeo WebM 1920×1080 a 60 fps">🎥</button>
         <a class="btn" id="btn-clean" href="?clean=1&demo=1&view=city&res=hd" title="Modo limpio sin barra">⛶</a>
       </div>
@@ -264,8 +338,22 @@
   </header>
 
   <main id="stage">
-    <section id="grid" class="layout-single" aria-label="Voxel Studio 2.0 — Ciudades de España"></section>
-    <div id="city-hud">MADRID 3×3 · Arrastra para rotar · Rueda para zoom · 9 tiles vivos</div>
+    <section id="grid" class="layout-single" aria-label="Voxel Studio 3.0 — Ciudades de España"></section>
+    <aside id="mix-panel" class="hidden" aria-label="Mezcla tu España">
+      <div class="mix-head">
+        <span>MEZCLA TU ESPAÑA (3×3)</span>
+        <button class="btn" id="btn-mix-rand" title="Mezcla aleatoria de las 6 ciudades">🎲</button>
+      </div>
+      <div class="mix-mini" id="mix-mini"></div>
+      <select id="mix-tile-select" aria-label="Elegir monumento para el slot"></select>
+      <div class="mix-row">
+        <button class="btn" data-mix-preset="iconica">Icónica</button>
+        <button class="btn" data-mix-preset="agua">Ruta Agua</button>
+        <button class="btn" data-mix-preset="norteSur">Norte+Sur</button>
+        <button class="btn" id="btn-mix-reel" title="Ver Reel Mezcla tu España">▶ Reel</button>
+      </div>
+    </aside>
+    <div id="city-hud">MADRID 3×3 · Clic en monumento para enfocar · Arrastra para rotar</div>
   </main>
 
   <script type="module">
