@@ -42,14 +42,14 @@ function buildHemisferic(b) {
   b.baseSlab(6.0, 1.15, [224, 222, 214], [156, 152, 144], [94, 90, 84]);
 
   // Gran lámina de agua turquesa espejada (z = 0.18 exacto para reflejos planares 3D!)
-  b.box(-5.6, -4.6, 0.0, 5.6, 5.6, 0.18, TURQUOISE_POOL, { mat: MAT_WATER, group: 5 });
-  // Muro blanco perimetral + paseo norte con calzada
-  b.box(-6.0, -6.0, 0.0, 6.0, -4.4, 0.24, [232, 230, 222], { mat: MAT_STONE, group: 6 });
-  b.roadSegment(-6.0, -5.85, 6.0, -4.55, 'x');
-  b.box(-6.0, -4.5, 0.0, -5.5, 6.0, 0.24, [232, 230, 222], { mat: MAT_STONE, group: 6 });
-  b.box(5.5, -4.5, 0.0, 6.0, 6.0, 0.24, [232, 230, 222], { mat: MAT_STONE, group: 6 });
+  b.box(-5.5, -4.05, 0.0, 5.5, 5.6, 0.18, TURQUOISE_POOL, { mat: MAT_WATER, group: 5 });
+  // Avenida norte limpia sin solape + pretil blanco separando la calzada del lago
+  b.roadSegment(-6.0, -5.85, 6.0, -4.55, 'x', { z: 0.04 });
+  b.box(-6.0, -4.40, 0.0, 6.0, -4.00, 0.24, [232, 230, 222], { mat: MAT_STONE, group: 6 });
+  b.box(-6.0, -4.00, 0.0, -5.5, 6.0, 0.24, [232, 230, 222], { mat: MAT_STONE, group: 6 });
+  b.box(5.5, -4.00, 0.0, 6.0, 6.0, 0.24, [232, 230, 222], { mat: MAT_STONE, group: 6 });
   // Pasarela blanca de acceso al Hemisfèric
-  b.box(-1.1, -4.5, 0.20, 1.1, -1.8, 0.30, WHITE_CAL, { mat: MAT_PLASTER, group: 7 });
+  b.box(-1.1, -4.10, 0.20, 1.1, -1.8, 0.30, WHITE_CAL, { mat: MAT_PLASTER, group: 7 });
 
   // L'HEMISFÈRIC (icónico ojo blanco de Calatrava reflejado entero en el agua!)
   const gH = b.nextGroup();
@@ -80,11 +80,11 @@ function buildHemisferic(b) {
   }
 
   // Palmeras mediterráneas en los bordes del paseo
-  for (const [px, py] of [[-4.8, -3.8], [4.8, -3.8], [-5.7, 2.2], [5.7, 2.2]]) {
+  for (const [px, py] of [[-4.8, -4.20], [4.8, -4.20], [-5.75, 2.2], [5.75, 2.2]]) {
     b.tree(px, py, 0.24, 0.95, 'palm', px * 3 + py);
   }
-  b.streetLamp(-2.6, -4.3, 0.24, 1.35, true);
-  b.streetLamp(2.6, -4.3, 0.24, 1.35, true);
+  b.streetLamp(-2.6, -4.22, 0.24, 1.35, true);
+  b.streetLamp(2.6, -4.22, 0.24, 1.35, true);
 
   // Luces nocturnas turquesa y cálidas que se reflejarán espectacularmente en el agua
   b.addLight(0, 0.4, 2.4, 7.6, [112, 224, 255], 1.20);
@@ -173,9 +173,9 @@ function buildAssutMuseu(b) {
 
   // PUENTE DE L'ASSUT DE L'OR (pilono curvo blanco de 125 m + arpa de tirantes sobre el lago!)
   const gA = b.nextGroup();
-  // Tablero del puente cruzando el lago
-  b.box(-5.4, 1.5, 0.72, 5.4, 3.2, 1.02, WHITE_SHADE, { mat: MAT_STONE, group: gA });
-  b.roadSegment(-5.4, 1.72, 5.4, 2.98, 'x', { z: 1.02 });
+  // Tablero del puente cruzando el lago (calzada separada en z para cero Z-fighting!)
+  b.box(-5.4, 1.5, 0.72, 5.4, 3.2, 1.00, WHITE_SHADE, { mat: MAT_STONE, group: gA });
+  b.roadSegment(-5.4, 1.72, 5.4, 2.98, 'x', { z: 1.06, zBot: 1.00 });
   // Pilono curvo inclinado hacia atrás (silueta de arpa inconfundible)
   b.box(1.9, 1.9, 0.18, 2.75, 2.8, 3.2, WHITE_CAL, { mat: MAT_PLASTER, skewX: 0.8, group: gA });
   b.box(2.55, 1.98, 3.2, 3.28, 2.72, 6.4, WHITE_CAL, { mat: MAT_PLASTER, skewX: 0.9, taper: 0.18, group: gA });
@@ -203,8 +203,8 @@ function animAssutMuseu(dyn, ox, oy, oz, t, boost, env) {
   // Coche y taxi cruzando suavemente por el Puente de l'Assut de l'Or
   const u1 = (t * 0.16) % 1;
   const u2 = (t * 0.14 + 0.52) % 1;
-  dyn.vehicle(ox - 4.8 + u1 * 9.6, oy + 2.08, oz + 1.02, 0, 'val-taxi', { ...env, emitLight: true });
-  dyn.vehicle(ox + 4.8 - u2 * 9.6, oy + 2.62, oz + 1.02, Math.PI, 'val-bus', { ...env, emitLight: false });
+  dyn.vehicle(ox - 4.8 + u1 * 9.6, oy + 2.08, oz + 1.07, 0, 'val-taxi', { ...env, emitLight: true });
+  dyn.vehicle(ox + 4.8 - u2 * 9.6, oy + 2.62, oz + 1.07, Math.PI, 'val-bus', { ...env, emitLight: false });
 }
 
 /* ============================================================================
@@ -258,8 +258,8 @@ function animAlbufera(dyn, ox, oy, oz, t) {
  * ============================================================================ */
 function buildSerranos(b) {
   b.baseSlab(6.0, 1.15, [218, 206, 184], [150, 138, 118], [94, 84, 70]);
-  b.roadSegment(-6.0, -5.85, 6.0, -4.55, 'x');
-  b.roadSegment(-5.85, -6.0, -4.55, 6.0, 'y');
+  b.roadSegment(-6.0, -5.85, 6.0, -4.55, 'x', { z: 0.04 });
+  b.roadSegment(-5.85, -4.40, -4.55, 6.0, 'y', { z: 0.04 });
 
   // Jardín del Turia verde al sur + plaza empedrada
   b.box(-4.3, 2.8, 0.0, 5.6, 5.6, 0.12, [116, 166, 86], { mat: MAT_FOLIAGE, group: 25 });
@@ -313,9 +313,9 @@ function animSerranos(dyn, ox, oy, oz, t, boost, env) {
  * ============================================================================ */
 function buildMalvarrosa(b) {
   b.baseSlab(6.0, 1.15, [226, 212, 182], [156, 144, 120], [96, 86, 70]);
-  b.roadSegment(-6.0, -5.85, 6.0, -4.55, 'x');
-  // Paseo marítimo de palmeras
-  b.box(-6.0, -4.5, 0.0, 6.0, -2.5, 0.22, [232, 224, 206], { mat: MAT_STONE, group: 30 });
+  b.roadSegment(-6.0, -5.85, 6.0, -4.55, 'x', { z: 0.04 });
+  // Paseo marítimo de palmeras (separado del bordillo norte sin solape)
+  b.box(-6.0, -4.40, 0.0, 6.0, -2.5, 0.22, [232, 224, 206], { mat: MAT_STONE, group: 30 });
   // Arena dorada de la Malvarrosa
   b.box(-6.0, -2.5, 0.0, 6.0, 1.4, 0.16, SAND_VAL, { mat: MAT_PLASTER, group: 31 });
   // Mar Mediterráneo (z = 0.18 para reflejos de veleros y sol!)
@@ -513,7 +513,7 @@ function animateValenciaCrossTile(dyn, t, assemble, env) {
   ];
   for (const v of vEast) {
     const u = (t * v.speed + v.off) % 1;
-    dyn.vehicle(-17.4 + u * 34.8, laneE, 0.04, 0, v.type, { ...env, emitLight: v.emitLight });
+    dyn.vehicle(-17.4 + u * 34.8, laneE, 0.048, 0, v.type, { ...env, emitLight: v.emitLight });
   }
   const vWest = [
     { type: 'val-taxi', speed: 0.060, off: 0.22, emitLight: true },
@@ -522,7 +522,7 @@ function animateValenciaCrossTile(dyn, t, assemble, env) {
   ];
   for (const v of vWest) {
     const u = (t * v.speed + v.off) % 1;
-    dyn.vehicle(17.4 - u * 34.8, laneW, 0.04, Math.PI, v.type, { ...env, emitLight: v.emitLight });
+    dyn.vehicle(17.4 - u * 34.8, laneW, 0.048, Math.PI, v.type, { ...env, emitLight: v.emitLight });
   }
 
   // 2. Bandadas de gaviotas sobrevolando L'Hemisfèric, la Malvarrosa y L'Albufera

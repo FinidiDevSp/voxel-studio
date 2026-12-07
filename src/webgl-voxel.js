@@ -463,43 +463,44 @@ export class VoxelMeshBuilder {
     const roadRGB = [72, 76, 84];
     const curbRGB = [184, 180, 172];
     const dashRGB = [238, 236, 224];
-    const zTop = opts.z ?? 0.03;
+    const zTop = opts.z ?? 0.035;
+    const zBot = opts.zBot ?? 0;
     const g = 252;
-    this.box(x0, y0, 0, x1, y1, zTop, roadRGB, { mat: MAT_ROAD, group: g });
+    this.box(x0, y0, zBot, x1, y1, zTop, roadRGB, { mat: MAT_ROAD, group: g });
 
     // Bordillos elevados en ambos lados
     if (axis === 'x') {
-      this.box(x0, y0 - 0.14, 0, x1, y0, zTop + 0.05, curbRGB, { mat: MAT_STONE, group: 253 });
-      this.box(x0, y1, 0, x1, y1 + 0.14, zTop + 0.05, curbRGB, { mat: MAT_STONE, group: 253 });
+      this.box(x0, y0 - 0.14, zBot, x1, y0, zTop + 0.055, curbRGB, { mat: MAT_STONE, group: 253 });
+      this.box(x0, y1, zBot, x1, y1 + 0.14, zTop + 0.055, curbRGB, { mat: MAT_STONE, group: 253 });
       const ym = (y0 + y1) * 0.5;
       for (let x = x0 + 0.5; x < x1 - 0.5; x += 1.35) {
-        this.box(x, ym - 0.05, zTop, Math.min(x + 0.65, x1 - 0.2), ym + 0.05, zTop + 0.015, dashRGB, { mat: MAT_PLASTER, group: g });
+        this.box(x, ym - 0.05, zTop + 0.005, Math.min(x + 0.65, x1 - 0.2), ym + 0.05, zTop + 0.032, dashRGB, { mat: MAT_PLASTER, group: g });
       }
       if (opts.crosswalkStart) {
         for (let y = y0 + 0.18; y < y1 - 0.18; y += 0.34) {
-          this.box(x0 + 0.2, y, zTop, x0 + 0.78, y + 0.16, zTop + 0.016, dashRGB, { mat: MAT_PLASTER, group: g });
+          this.box(x0 + 0.2, y, zTop + 0.005, x0 + 0.78, y + 0.16, zTop + 0.034, dashRGB, { mat: MAT_PLASTER, group: g });
         }
       }
       if (opts.crosswalkEnd) {
         for (let y = y0 + 0.18; y < y1 - 0.18; y += 0.34) {
-          this.box(x1 - 0.78, y, zTop, x1 - 0.2, y + 0.16, zTop + 0.016, dashRGB, { mat: MAT_PLASTER, group: g });
+          this.box(x1 - 0.78, y, zTop + 0.005, x1 - 0.2, y + 0.16, zTop + 0.034, dashRGB, { mat: MAT_PLASTER, group: g });
         }
       }
     } else {
-      this.box(x0 - 0.14, y0, 0, x0, y1, zTop + 0.05, curbRGB, { mat: MAT_STONE, group: 253 });
-      this.box(x1, y0, 0, x1 + 0.14, y1, zTop + 0.05, curbRGB, { mat: MAT_STONE, group: 253 });
+      this.box(x0 - 0.14, y0, zBot, x0, y1, zTop + 0.055, curbRGB, { mat: MAT_STONE, group: 253 });
+      this.box(x1, y0, zBot, x1 + 0.14, y1, zTop + 0.055, curbRGB, { mat: MAT_STONE, group: 253 });
       const xm = (x0 + x1) * 0.5;
       for (let y = y0 + 0.5; y < y1 - 0.5; y += 1.35) {
-        this.box(xm - 0.05, y, zTop, xm + 0.05, Math.min(y + 0.65, y1 - 0.2), zTop + 0.015, dashRGB, { mat: MAT_PLASTER, group: g });
+        this.box(xm - 0.05, y, zTop + 0.005, xm + 0.05, Math.min(y + 0.65, y1 - 0.2), zTop + 0.032, dashRGB, { mat: MAT_PLASTER, group: g });
       }
       if (opts.crosswalkStart) {
         for (let x = x0 + 0.18; x < x1 - 0.18; x += 0.34) {
-          this.box(x, y0 + 0.2, zTop, x + 0.16, y0 + 0.78, zTop + 0.016, dashRGB, { mat: MAT_PLASTER, group: g });
+          this.box(x, y0 + 0.2, zTop + 0.005, x + 0.16, y0 + 0.78, zTop + 0.034, dashRGB, { mat: MAT_PLASTER, group: g });
         }
       }
       if (opts.crosswalkEnd) {
         for (let x = x0 + 0.18; x < x1 - 0.18; x += 0.34) {
-          this.box(x, y1 - 0.78, zTop, x + 0.16, y1 - 0.2, zTop + 0.016, dashRGB, { mat: MAT_PLASTER, group: g });
+          this.box(x, y1 - 0.78, zTop + 0.005, x + 0.16, y1 - 0.2, zTop + 0.034, dashRGB, { mat: MAT_PLASTER, group: g });
         }
       }
     }

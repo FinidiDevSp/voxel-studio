@@ -325,10 +325,11 @@ function buildCarreraDarro(b) {
   b.baseSlab(6.0, 1.15, [212, 200, 180], [148, 136, 118], [92, 84, 70]);
   // Cauce del Río Darro (z = 0.18 exacto para reflejos planares 3D!) cruzando el valle
   b.box(-6.0, -2.0, 0.0, 6.0, 1.8, 0.18, [44, 152, 174], { mat: MAT_WATER, group: 44 });
-  // Muros de piedra de la ribera y paseo empedrado
+  // Muros de piedra de la ribera y aceras separadas (sin solape coplanar con la calzada!)
   b.box(-6.0, -6.0, 0.0, 6.0, -1.9, 0.55, [218, 206, 184], { mat: MAT_STONE, group: 45 });
-  b.box(-6.0, 1.7, 0.0, 6.0, 6.0, 0.55, [218, 206, 184], { mat: MAT_STONE, group: 45 });
-  b.roadSegment(-6.0, 2.3, 6.0, 4.3, 'x', { z: 0.55 });
+  b.box(-6.0, 1.7, 0.0, 6.0, 2.16, 0.55, [218, 206, 184], { mat: MAT_STONE, group: 45 });
+  b.box(-6.0, 4.44, 0.0, 6.0, 6.0, 0.55, [218, 206, 184], { mat: MAT_STONE, group: 45 });
+  b.roadSegment(-6.0, 2.3, 6.0, 4.3, 'x', { z: 0.52, zBot: 0.0 });
 
   // Dos puentecitos antiguos de piedra arqueados sobre el Darro (Puente del Aljibillo y Cabrera!)
   const gBr = b.nextGroup();
@@ -375,9 +376,9 @@ function animCarreraDarro(dyn, ox, oy, oz, t, boost, env) {
  * ============================================================================ */
 function buildCatedralGranada(b) {
   b.baseSlab(6.0, 1.15, [220, 210, 190], [154, 144, 126], [96, 88, 74]);
-  b.roadSegment(-6.0, 2.3, 6.0, 4.3, 'x', { z: 0.55, crosswalkStart: true, crosswalkEnd: true });
-  b.box(-6.0, -6.0, 0.0, 6.0, 2.3, 0.55, [228, 218, 198], { mat: MAT_STONE, group: 50 });
-  b.box(-6.0, 4.3, 0.0, 6.0, 6.0, 0.55, [228, 218, 198], { mat: MAT_STONE, group: 50 });
+  b.roadSegment(-6.0, 2.3, 6.0, 4.3, 'x', { z: 0.52, zBot: 0.0, crosswalkStart: true, crosswalkEnd: true });
+  b.box(-6.0, -6.0, 0.0, 6.0, 2.16, 0.55, [228, 218, 198], { mat: MAT_STONE, group: 50 });
+  b.box(-6.0, 4.44, 0.0, 6.0, 6.0, 0.55, [228, 218, 198], { mat: MAT_STONE, group: 50 });
 
   // CATEDRAL RENACENTISTA DE GRANADA (fachada monumental de tres grandes arcos de Alonso Cano!)
   const gCat = b.nextGroup();
@@ -435,7 +436,7 @@ function animateGranadaCrossTile(dyn, t, assemble, env) {
   ];
   for (const v of vEast) {
     const u = (t * v.speed + v.off) % 1;
-    dyn.vehicle(-5.5 + u * 23.0, laneE, 0.59, 0, v.type, { ...env, emitLight: v.emitLight });
+    dyn.vehicle(-5.5 + u * 23.0, laneE, 0.54, 0, v.type, { ...env, emitLight: v.emitLight });
   }
   const vWest = [
     { type: 'grx-taxi', speed: 0.068, off: 0.28, emitLight: true },
@@ -443,7 +444,7 @@ function animateGranadaCrossTile(dyn, t, assemble, env) {
   ];
   for (const v of vWest) {
     const u = (t * v.speed + v.off) % 1;
-    dyn.vehicle(17.5 - u * 23.0, laneW, 0.59, Math.PI, v.type, { ...env, emitLight: v.emitLight });
+    dyn.vehicle(17.5 - u * 23.0, laneW, 0.54, Math.PI, v.type, { ...env, emitLight: v.emitLight });
   }
 
   // 2. Bandada de vencejos sobrevolando la Torre de Comares, el Generalife y el valle del Darro
