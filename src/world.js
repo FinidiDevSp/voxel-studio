@@ -15,15 +15,13 @@ const smoothstep = t => {
   const c = clamp(t, 0, 1);
   return c * c * (3 - 2 * c);
 };
+const easeInCubic = t => {
+  const c = clamp(t, 0, 1);
+  return c * c * c;
+};
 const easeOutCubic = t => {
   const c = clamp(t, 0, 1);
   return 1 - (1 - c) * (1 - c) * (1 - c);
-};
-const easeOutBack = t => {
-  const c = clamp(t, 0, 1);
-  const c1 = 1.45;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
 };
 
 export const REEL_DURATION = 30.0;
@@ -52,9 +50,10 @@ export class ModularCityWorld {
     this.explodeGap = 0.0;
     this.focusTileId = 'all';
 
-    // Estado del modo "Mezcla tu España" (9 slots libres de entre los 54 tiles)
+    // Estado del modo "Mezcla tu España" (9 slots libres con retirada y entrada radial tipo Carcassonne)
     this.mixKeys = MIX_PRESETS.iconica.slots.slice();
-    this.mixDropProgress = new Array(9).fill(1.0);
+    this.mixPrevKeys = MIX_PRESETS.iconica.slots.slice();
+    this.mixSwapProgress = new Array(9).fill(1.0);
     this.mixPresetName = MIX_PRESETS.iconica.name;
 
     // Cámara suavizada con margen limpio para la placa inferior
@@ -98,18 +97,21 @@ export class ModularCityWorld {
 
   setMixSlot(slotIdx, key, instant = false) {
     if (slotIdx < 0 || slotIdx >= 9) return;
+    this.mixPrevKeys[slotIdx] = this.mixKeys[slotIdx];
     this.mixKeys[slotIdx] = key;
-    this.mixDropProgress[slotIdx] = instant ? 1.0 : 0.0;
+    this.mixSwapProgress[slotIdx] = instant ? 1.0 : 0.0;
     this.mixPresetName = 'Personalizada';
   }
 
   applyMixPreset(presetId, instant = false) {
     const preset = MIX_PRESETS[presetId];
     if (!preset) return;
+    this.mixPrevKeys = this.mixKeys.slice();
     this.mixKeys = preset.slots.slice();
     this.mixPresetName = preset.name;
     for (let i = 0; i < 9; i++) {
-      this.mixDropProgress[i] = instant ? 1.0 : -i * 0.10;
+      // Anillo exterior sale antes que el centro para dejar paso limpio
+      this.mixSwapProgress[i] = instant ? 1.0 : (i === 0 ? -0.18 : -(8 - i) * 0.025);
     }
   }
 
@@ -133,9 +135,12 @@ export class ModularCityWorld {
       const j = (Math.random() * (i + 1)) | 0;
       [picked[i], picked[j]] = [picked[j], picked[i]];
     }
+    this.mixPrevKeys = this.mixKeys.slice();
     this.mixKeys = picked;
     this.mixPresetName = 'Aleatoria';
-    for (let i = 0; i < 9; i++) this.mixDropProgress[i] = -i * 0.08;
+    for (let i = 0; i < 9; i++) {
+      this.mixSwapProgress[i] = i === 0 ? -0.18 : -(8 - i) * 0.025;
+    }
   }
 
   resize(w, h) {
@@ -177,8 +182,8 @@ export class ModularCityWorld {
     this.actionBoost = Math.max(0, this.actionBoost - dt * 0.42);
 
     for (let i = 0; i < 9; i++) {
-      if (this.mixDropProgress[i] < 1.0) {
-        this.mixDropProgress[i] = Math.min(1.0, this.mixDropProgress[i] + dt * 2.1);
+      if (this.mixSwapProgress[i] < 1.0) {
+        this.mixSwapProgress[i] = Math.min(1.0, this.mixSwapProgress[i] + dt * 1.05);
       }
     }
 
@@ -206,17 +211,53 @@ export class ModularCityWorld {
     this.camHalfH = lerp(this.camHalfH, halfH, ck);
   }
 
-  _computeTileDraws(tileSize, tileEntries, assembleProgress, gap, dropProgressArr = null) {
+  _computeTileDraws(tileSize, tileEntries, assembleProgress, gap, swapProgressArr = null) {
     const S = tileSize;
     const draws = [];
     for (let i = 0; i < tileEntries.length; i++) {
       const item = tileEntries[i];
       const { col, row, order } = item.slot;
-      const dropP = dropProgressArr ? clamp(dropProgressArr[i], 0, 1) : 1.0;
-      const dropZ = dropP < 1.0 ? (1.0 - easeOutBack(dropP)) * 12.5 : 0.0;
+      const finalX = col * (S + gap);
+      const finalY = row * (S + gap);
+      const isCenter = col === 0 && row === 0;
+      const dirLen = Math.hypot(col, row) || 1;
+      const dirX = isCenter ? 0.7071 : col / dirLen;
+      const dirY = isCenter ? 0.7071 : row / dirLen;
+
+      // Animación de intercambio radial (retira la pieza antigua igual que entra y desliza la nueva!)
+      if (swapProgressArr && swapProgressArr[i] < 0.999) {
+        const sp = clamp(swapProgressArr[i], 0, 1);
+        const split = isCenter ? 0.42 : 0.45;
+        if (sp < split) {
+          // Fase 1: la pieza antigua se retira suavemente hacia fuera por su eje isométrico
+          const uOut = sp / split;
+          if (uOut >= 0.995) {
+            draws.push({ tm: item.prevTm || item.tm, visible: false, offset: [finalX + dirX * 30, finalY + dirY * 30, -10], localProgress: 0 });
+            continue;
+          }
+          const eOut = easeInCubic(uOut);
+          const slideDist = 24.0 * eOut;
+          const ox = finalX + dirX * slideDist;
+          const oy = finalY + dirY * slideDist;
+          const oz = Math.sin(uOut * Math.PI) * 1.10 * (1 - uOut * 0.45);
+          draws.push({ tm: item.prevTm || item.tm, visible: true, offset: [ox, oy, oz], localProgress: 1 - eOut });
+          continue;
+        } else {
+          // Fase 2: la pieza nueva entra por el mismo eje isométrico con el mismo encaje suave
+          const inSpan = isCenter ? 0.36 : (1 - split);
+          const uIn = clamp((sp - split) / inSpan, 0, 1);
+          const p = easeOutCubic(uIn);
+          const slideDist = 24.0 * (1 - p);
+          const ox = finalX + dirX * slideDist;
+          const oy = finalY + dirY * slideDist;
+          const oz = Math.sin(p * Math.PI) * 1.15 * (1 - p * 0.55);
+          draws.push({ tm: item.tm, visible: true, offset: [ox, oy, oz], localProgress: p });
+          continue;
+        }
+      }
 
       if (order === 0) {
-        draws.push({ tm: item.tm, visible: true, offset: [0, 0, Math.max(0, dropZ)], localProgress: 1 });
+        draws.push({ tm: item.tm, visible: true, offset: [0, 0, 0], localProgress: 1 });
         continue;
       }
       const startP = 0.06 + (order - 1) * 0.085;
@@ -227,13 +268,10 @@ export class ModularCityWorld {
         continue;
       }
       const p = easeOutCubic(raw);
-      const finalX = col * (S + gap);
-      const finalY = row * (S + gap);
       const slideDist = 24.0 * (1 - p);
-      const dirLen = Math.hypot(col, row) || 1;
-      const ox = finalX + (col / dirLen) * slideDist;
-      const oy = finalY + (row / dirLen) * slideDist;
-      const oz = Math.sin(p * Math.PI) * 1.15 * (1 - p * 0.55) + Math.max(0, dropZ);
+      const ox = finalX + dirX * slideDist;
+      const oy = finalY + dirY * slideDist;
+      const oz = Math.sin(p * Math.PI) * 1.15 * (1 - p * 0.55);
       draws.push({ tm: item.tm, visible: true, offset: [ox, oy, oz], localProgress: p });
     }
     return draws;
@@ -365,23 +403,43 @@ export class ModularCityWorld {
     const t = reelTime % MIX_REEL_DURATION;
     const baseYaw = Math.PI * 0.25;
 
-    // Calcular claves y progreso de caída determinista para cada fotograma
+    // Claves actuales, previas y progreso de retirada->entrada radial determinista para cada frame
     let keys = MIX_PRESETS.iconica.slots.slice();
-    let drops = new Array(9).fill(1.0);
+    let prevKeys = MIX_PRESETS.iconica.slots.slice();
+    let swaps = new Array(9).fill(1.0);
     let plaqueText = 'MEZCLA TU ESPAÑA · 6 CIUDADES';
+
+    // Tablero tras los 4 swaps individuales (sirve de prevKeys al pasar a Ruta del Agua)
+    const afterSwapsKeys = MIX_PRESETS.iconica.slots.slice();
+    for (const sw of MIX_REEL_SWAPS) afterSwapsKeys[sw.slot] = sw.key;
 
     if (t >= 5.5 && t < 14.2) {
       for (const sw of MIX_REEL_SWAPS) {
         if (t >= sw.t) {
+          prevKeys[sw.slot] = keys[sw.slot];
           keys[sw.slot] = sw.key;
-          drops[sw.slot] = clamp((t - sw.t) / 0.58, 0, 1);
+          swaps[sw.slot] = clamp((t - sw.t) / 1.05, 0, 1);
         }
       }
       plaqueText = 'MEZCLA TU ESPAÑA · SANDBOX 3×3';
     } else if (t >= 14.2) {
+      prevKeys = afterSwapsKeys.slice();
       keys = MIX_PRESETS.agua.slots.slice();
       for (let i = 0; i < 9; i++) {
-        drops[i] = clamp((t - 14.2 - i * 0.09) / 0.55, 0, 1);
+        // Anillo exterior sale primero; el centro se cambia en el hueco limpio y encaja antes que el anillo exterior
+        if (i === 0) {
+          swaps[i] = clamp((t - 14.34) / 1.15, 0, 1);
+        } else {
+          const delay = (8 - i) * 0.035;
+          const rawT = t - 14.2 - delay;
+          if (rawT < 0.55) {
+            swaps[i] = clamp(rawT / 0.55, 0, 1) * 0.45;
+          } else if (rawT < 0.85) {
+            swaps[i] = 0.449; // espera fuera a que encaje el centro!
+          } else {
+            swaps[i] = 0.45 + clamp((rawT - 0.85) / 0.72, 0, 1) * 0.55;
+          }
+        }
       }
       plaqueText = 'MEZCLA TU ESPAÑA · RUTA DEL AGUA';
     }
@@ -389,7 +447,7 @@ export class ModularCityWorld {
     if (t < 1.1) {
       const u = smoothstep(t / 1.1);
       return {
-        mixKeys: keys, mixDrops: drops, plaqueText,
+        mixKeys: keys, mixPrevKeys: prevKeys, mixSwaps: swaps, plaqueText,
         assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', weather: 'clear', fireworks: false,
         target: [0, 0, 2.4], halfH: lerp(6.9, 7.6, u), yaw: baseYaw - 0.06 + u * 0.06, pitch: 0.58,
         caption: null, endCard: false,
@@ -399,7 +457,7 @@ export class ModularCityWorld {
       const u = (t - 1.1) / 4.4;
       const eu = smoothstep(u);
       return {
-        mixKeys: keys, mixDrops: drops, plaqueText,
+        mixKeys: keys, mixPrevKeys: prevKeys, mixSwaps: swaps, plaqueText,
         assemble: clamp(u * 1.06, 0, 1), gap: 0.0, styleId: 'hora-dorada', weather: 'clear', fireworks: false,
         target: [0, 0, lerp(2.4, 1.5, eu)], halfH: lerp(7.6, 17.8, eu),
         yaw: baseYaw + Math.sin(eu * Math.PI) * 0.08, pitch: lerp(0.58, 0.60, eu),
@@ -410,7 +468,7 @@ export class ModularCityWorld {
       const u = (t - 5.5) / 4.9;
       const eu = smoothstep(u);
       return {
-        mixKeys: keys, mixDrops: drops, plaqueText,
+        mixKeys: keys, mixPrevKeys: prevKeys, mixSwaps: swaps, plaqueText,
         assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', weather: 'clear', fireworks: false,
         target: [0, 0, 1.5], halfH: 17.8,
         yaw: baseYaw - 0.05 + eu * 0.28, pitch: 0.60,
@@ -421,7 +479,7 @@ export class ModularCityWorld {
       const u = (t - 10.4) / 3.8;
       const eu = smoothstep(u);
       return {
-        mixKeys: keys, mixDrops: drops, plaqueText,
+        mixKeys: keys, mixPrevKeys: prevKeys, mixSwaps: swaps, plaqueText,
         assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', weather: 'clear', fireworks: false,
         target: [lerp(-7.5, 7.5, eu), lerp(-6.5, 7.8, eu), 1.8], halfH: lerp(9.2, 8.6, Math.sin(eu * Math.PI)),
         yaw: baseYaw + 0.14 - eu * 0.24, pitch: 0.56,
@@ -432,7 +490,7 @@ export class ModularCityWorld {
       const u = (t - 14.2) / 3.4;
       const eu = smoothstep(u);
       return {
-        mixKeys: keys, mixDrops: drops, plaqueText,
+        mixKeys: keys, mixPrevKeys: prevKeys, mixSwaps: swaps, plaqueText,
         assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', weather: 'clear', fireworks: false,
         target: [0, 0.4, 1.4], halfH: lerp(17.8, 17.0, eu),
         yaw: baseYaw - 0.10 + eu * 0.22, pitch: 0.59,
@@ -443,7 +501,7 @@ export class ModularCityWorld {
       const u = (t - 17.6) / 4.2;
       const eu = smoothstep(u);
       return {
-        mixKeys: keys, mixDrops: drops, plaqueText,
+        mixKeys: keys, mixPrevKeys: prevKeys, mixSwaps: swaps, plaqueText,
         assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', weather: 'clear', fireworks: true,
         target: [0, 0.4, 1.5], halfH: lerp(17.0, 18.0, eu),
         yaw: baseYaw + 0.12 + eu * (Math.PI * 0.52), pitch: 0.60,
@@ -454,7 +512,7 @@ export class ModularCityWorld {
     const u = (t - 21.8) / 2.2;
     const eu = smoothstep(u);
     return {
-      mixKeys: keys, mixDrops: drops, plaqueText,
+      mixKeys: keys, mixPrevKeys: prevKeys, mixSwaps: swaps, plaqueText,
       assemble: 1.0, gap: lerp(0.0, 2.4, eu), styleId: 'hora-dorada', weather: 'clear', fireworks: false,
       target: [0, 0, 1.5], halfH: lerp(18.0, 20.0, eu),
       yaw: baseYaw + 0.52 * (1 - eu), pitch: 0.60,
@@ -488,7 +546,8 @@ export class ModularCityWorld {
     let pitch = this.camPitch;
     let reelMeta = null;
     let mixKeys = this.mixKeys;
-    let mixDrops = this.mixDropProgress;
+    let mixPrevKeys = this.mixPrevKeys;
+    let mixSwaps = this.mixSwapProgress;
 
     if (mode === 'reel') {
       reelMeta = this.getReelState(reelTime);
@@ -506,7 +565,8 @@ export class ModularCityWorld {
     } else if (mode === 'mix-reel') {
       reelMeta = this.getMixReelState(reelTime);
       mixKeys = reelMeta.mixKeys;
-      mixDrops = reelMeta.mixDrops;
+      mixPrevKeys = reelMeta.mixPrevKeys;
+      mixSwaps = reelMeta.mixSwaps;
       assemble = reelMeta.assemble;
       gap = reelMeta.gap;
       activeStyleId = reelMeta.styleId;
@@ -528,6 +588,7 @@ export class ModularCityWorld {
       tileEntries = MIX_SLOTS.map((slot, i) => ({
         slot,
         tm: this._resolveTileMesh(mixKeys[i] || 'madrid:sol'),
+        prevTm: this._resolveTileMesh(mixPrevKeys[i] || mixKeys[i] || 'madrid:sol'),
       }));
       mistBoost = 0.03;
     } else {
@@ -537,7 +598,7 @@ export class ModularCityWorld {
       mistBoost = activeCity.mistBoost ?? 0.0;
     }
 
-    const draws = this._computeTileDraws(12.0, tileEntries, assemble, gap, isMix ? mixDrops : null);
+    const draws = this._computeTileDraws(12.0, tileEntries, assemble, gap, isMix ? mixSwaps : null);
 
     this.dynBuilder.reset();
     const staticDraws = [];
