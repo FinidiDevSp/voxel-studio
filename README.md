@@ -1,30 +1,30 @@
 <div align="center">
 
-# 🇪🇸 Voxel Studio 3.0 — Ciudades de España & Mezcla tu España
+# 🇪🇸 Voxel Studio 4.0 — 8 Ciudades de España & Mega España 4×4
 
 ### Dioramas modulares ensamblables en pixel art 3D fino (WebGL2 nativo · 0 dependencias)
 
-**6 Ciudades (54 piezas animadas) · Reflejos planares 3D en agua · Fuegos artificiales, fuentes y aves · Modo Sandbox «Mezcla tu España» · 0 librerías · 0 sprites · 0 build**
+**8 Ciudades (72 piezas animadas) · Ciclo solar 24h en directo · Olas y estelas de barcos · Mega España 4×4 + enlaces compartibles · Audio procedural · 0 librerías**
 
 [![Demo en vivo](https://img.shields.io/badge/Demo%20en%20vivo-GitHub%20Pages-16a34a?style=for-the-badge)](https://finididevsp.github.io/voxel-studio/)
 [![Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-c60b1e?style=for-the-badge)](README.md)
 [![English](https://img.shields.io/badge/Language-English-1d4ed8?style=for-the-badge)](README.en.md)
 
 [![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-f7df1e?style=flat-square&logo=javascript&logoColor=000)](src/webgl-voxel.js)
-[![WebGL2](https://img.shields.io/badge/Motor-WebGL2%20v3%20MRT%20+%20Reflejos-8b5cf6?style=flat-square)](#arquitectura-del-motor-v30)
+[![WebGL2](https://img.shields.io/badge/Motor-WebGL2%20v4%2024h%20+%20Reflejos-8b5cf6?style=flat-square)](#arquitectura-del-motor-v40)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencias-0-22c55e?style=flat-square)](#inicio-rápido)
-[![Modular Cities](https://img.shields.io/badge/Ciudades-6%20Ciudades%20·%2054%20Tiles-f97316?style=flat-square)](#ciudades-modulares-disponibles-6--3×3)
+[![Modular Cities](https://img.shields.io/badge/Ciudades-8%20Ciudades%20·%2072%20Tiles-f97316?style=flat-square)](#ciudades-modulares-disponibles-8--3×3)
 [![License: MIT](https://img.shields.io/badge/Licencia-MIT-0ea5e9?style=flat-square)](LICENSE)
 
 <br>
 
-![Voxel Studio 3.0 — Valencia 3×3 al atardecer con reflejos reales en el agua](assets/valencia-tarde-3x3.png)
+![Voxel Studio 4.0 — San Sebastián 3×3 de día (Bahía de La Concha, Peine del Viento, Kursaal y Zurriola)](assets/donostia-dia-3x3.png)
 
-![Voxel Studio 3.0 — Granada 3×3 al atardecer con la Alhambra, Sierra Nevada y el Río Darro](assets/granada-tarde-3x3.png)
+![Voxel Studio 4.0 — Toledo 3×3 al atardecer (Alcázar, Catedral, Puerta de Bisagra y Río Tajo)](assets/toledo-tarde-3x3.png)
 
-![Voxel Studio 3.0 — Modo Mezcla tu España (Alhambra, Sagrada Familia, Guggenheim, Hemisfèric, Giralda, Cibeles y San Mamés)](assets/mix-espana-iconica.png)
+![Voxel Studio 4.0 — Mega España 4×4 al atardecer (16 monumentos de las 8 ciudades en un mismo tablero)](assets/mega-espana-4x4-tarde.png)
 
-![Voxel Studio 3.0 — Valencia 3×3 de noche con fuegos artificiales 3D reflejados en el lago](assets/valencia-noche-3x3.png)
+![Voxel Studio 4.0 — San Sebastián 3×3 al anochecer con el Kursaal iluminado y el faro de Santa Clara](assets/donostia-noche-3x3.png)
 
 *Capturas nativas `1920×1080` exportadas directamente desde el motor (`📷`) sin sprites ni librerías externas.*
 
@@ -32,68 +32,44 @@
 
 ---
 
-## ✨ Novedades en v3.0 — Motor v3 + Valencia + Granada + «Mezcla tu España»
+## ✨ Novedades en v4.0 — Timelapse 24h + Mega España 4×4 + San Sebastián + Toledo
 
-- **Reflejos planares 3D reales en agua:** pase de reflejo invertido en tiempo real con ondulación pixel art sobre ríos, lagos, mar y estanques (la Ciudad de las Artes, la Torre del Oro, el Guggenheim, el Río Darro y los fuegos artificiales se reflejan en directo sobre el agua).
-- **Sistema de partículas voxel 3D en GPU:**
-  - **Fuegos artificiales 3D (`🎆`)** con luces puntuales dinámicas que iluminan las fachadas y se reflejan en el agua.
-  - **Chorros parabólicos de agua** animados en fuentes (Hemisfèric, Patio de los Leones, Generalife, Plaza de la Virgen).
-  - **Bandadas de gaviotas y vencejos** planeando con aleteo animado sobre las torres y costas.
-- **Sombras de nubes en movimiento + neblina atmosférica por profundidad:** nubes suaves cruzando la ciudad de día y perspectiva aérea sutil al atardecer, en lluvia o sobre Sierra Nevada.
-- **Modo Sandbox «Mezcla tu España» (`MIX`):** combina libremente cualquiera de las **54 piezas modulares** de las 6 ciudades en un solo tablero 3×3, intercambia monumentos en directo con caída animada, prueba presets (*España Icónica*, *Ruta del Agua*, *Norte y Sur*) o genera una mezcla aleatoria (`🎲`) y exporta tu postal `1920×1080` (`📷`).
-- **Clic directo en monumentos:** haz clic sobre cualquier pieza del diorama para enfocarla suavemente (o seleccionar el slot en modo `MIX`).
+- **Ciclo solar continuo 24h (`▶24h` + deslizador `00:00–24:00`):** el sol recorre un arco 3D real rotando y alargando las sombras `2048×2048`, el cielo transiciona suavemente del amanecer al atardecer y la noche estrellada, y farolas, ventanas, faros y cubos del Kursaal se encienden progresivamente reflejándose en el agua.
+- **Inclinación vertical libre de cámara + olas y estelas de barcos:** arrastra en horizontal para rotar 360° y en vertical para inclinar el ángulo de cámara hasta casi ras de tejados; olas animadas con espuma rompiendo en costa y estelas en V detrás de todos los barcos, veleros y surfistas.
+- **Audio procedural interactivo (`🔇`/`🔊`, Web Audio API puro · 0 archivos):** sonido táctil de encaje y retirada de piezas, ambiente sutil de lluvia/brisa, campanadas y fuegos artificiales en directo.
+- **«Mezcla tu España» v2 (`3×3` y `Mega España 4×4`) + Enlace compartible (`🔗`):** combina 9 o **16 monumentos** de entre las **72 piezas** de las 8 ciudades con intercambio radial tipo *Carcassonne*, copia la URL exacta de tu tablero para compartirla y exporta tu postal `1920×1080` (`📷`).
 
 <div align="center">
 
-![Modo Mezcla tu España — Ruta del Agua de noche con reflejos y fuegos artificiales](assets/mix-espana-agua-noche.png)
+![Mega España 4×4 de noche con luces y fuegos artificiales 3D](assets/mega-espana-4x4-noche.png)
 
-![Granada 3×3 de noche — Alhambra iluminada, Albaicín, Río Darro y Catedral](assets/granada-noche-3x3.png)
-
-![Sevilla 3×3 al atardecer](assets/sevilla-tarde-3x3.png)
-
-![Bilbao 3×3 de noche](assets/bilbao-noche-3x3.png)
+![Toledo 3×3 de noche con el Alcázar y los puentes reflejados en el Tajo](assets/toledo-noche-3x3.png)
 
 </div>
 
 ---
 
-## 🗺️ Ciudades modulares disponibles (6 × 3×3 · 54 piezas)
+## 🗺️ Ciudades modulares disponibles (8 × 3×3 · 72 piezas)
 
-### 🍊 Valencia 3×3 (`v3.0`)
-- **Centro:** **L'Hemisfèric** (ojo blanco sobre lago turquesa con reflejos 3D reales, fuentes parabólicas y kayaks).
-- **Frente de agua:** **Palau de les Arts**, **L'Albufera & Barraca Valenciana** (embarcadero y barca albuferenca) y **Puente de l'Assut de l'Or & Museu de les Ciències**.
-- **Casco histórico y costa:** **Torres de Serranos**, **Playa de la Malvarrosa** (sombrillas, chiringuito y veleros), **Mercado Central & Lonja de la Seda**, **Catedral & El Miguelete** y **Plaza del Ayuntamiento & Falla** (con Nit del Foc de noche).
+1. **San Sebastián / Donostia (`DON`, v4.0):** Bahía de La Concha & Isla de Santa Clara (faro giratorio), Peine del Viento con olas rompiendo & Funicular de Igueldo, Playa de Ondarreta, Cubos del Kursaal iluminados & surfistas en Zurriola, Ayuntamiento & Tiovivo de Alderdi Eder, Puente de María Cristina sobre el Urumea, Monte Urgull & Parte Vieja, Catedral del Buen Pastor y Teatro Victoria Eugenia.
+2. **Toledo (`TOL`, v4.0):** Alcázar de Toledo en alto (4 torres con chapiteles de pizarra), Catedral Primada, Plaza de Zocodover & Arco de la Sangre, Monasterio de San Juan de los Reyes, Puerta de Bisagra, Santo Tomé & Judería, y el Río Tajo reflectante cruzado por el Puente de San Martín, Mirador del Valle y Puente de Alcántara & Castillo de San Servando.
+3. **Valencia (`VLC`, v3.0):** L'Hemisfèric, Palau de les Arts, Assut de l'Or & Museu de les Ciències, L'Albufera & Barraca, Torres de Serranos, Malvarrosa, Mercado Central & Lonja, El Miguelete y Plaza del Ayuntamiento con Falla y Nit del Foc.
+4. **Granada (`GRX`, v3.0):** La Alhambra (Comares, Arrayanes, Patio de los Leones), Sierra Nevada (Mulhacén y Veleta), Generalife, Alcazaba & Carlos V, Sacromonte, Albaicín & San Nicolás, Carrera del Darro y Catedral.
+5. **Sevilla (`SEV`, v2.2):** La Giralda, Setas, Alcázar, Plaza de España, Maestranza, María Luisa y Guadalquivir continuo bajo Triana, Torre del Oro y Alamillo.
+6. **Bilbao (`BIO`, v2.2):** Guggenheim & Puppy, Funicular de Artxanda, Torre Iberdrola, Casco Viejo, San Mamés rojo nocturno, Arriaga, Euskalduna, Zubizuri y Puente Colgante animado.
+7. **Barcelona (`BCN`, v2.1):** Sagrada Familia, Park Güell, Casa Batlló & Pedrera, Torre Glòries LED, Plaça d'Espanya & Font Màgica, Arc de Triomf, Ramblas & Colón, Port Vell y Barceloneta.
+8. **Madrid (`MAD`, v2.0):** Puerta del Sol (Km 0), Gran Vía & Metrópolis, Puerta de Alcalá & Cibeles, Palacio Real & Sabatini, Torres KIO, Las Ventas, Plaza Mayor, Atocha y Retiro.
 
-### 🏔️ Granada 3×3 (`v3.0`)
-- **Centro:** **La Alhambra** en la colina roja de la Sabika (Torre de Comares, Patio de los Arrayanes, Patio de los Leones con chorros de fuente animados y cipreses).
-- **Sierra Nevada (telón de fondo nevado):** **Pico Veleta** (con observatorio) y **Pico Mulhacén**, junto a los **Jardines del Generalife** (Patio de la Acequia con surtidores).
-- **Ciudad y valle:** **Alcazaba (Torre de la Vela) & Palacio de Carlos V**, **Sacromonte** (casas-cueva blancas en ladera), **Albaicín & Mirador de San Nicolás**, **Carrera del Darro** (río reflectante con puentes de piedra) y **Catedral & Plaza Nueva**.
-
-### 🏛️ Madrid 3×3 (`v2.0`)
-Puerta del Sol (Km 0), Gran Vía & Metrópolis, Puerta de Alcalá & Cibeles, Palacio Real & Sabatini, Torres KIO, Plaza de Las Ventas, Plaza Mayor, Estación de Atocha y Parque del Retiro.
-
-### 🌊 Barcelona 3×3 (`v2.1`)
-Sagrada Familia, Park Güell, Casa Batlló & Pedrera, Torre Glòries LED, Plaça d'Espanya & Font Màgica, Arc de Triomf, Las Ramblas & Colón, Port Vell & Teleférico y Barceloneta & Torre Vela.
-
-### 🌞 Sevilla 3×3 (`v2.2`)
-La Giralda & Catedral, Setas de Sevilla, Real Alcázar & Santa Cruz, Plaza de España, Plaza de la Maestranza, Parque de María Luisa, Puente y Barrio de Triana, Torre del Oro y Puente del Alamillo sobre el Guadalquivir continuo.
-
-### 🌉 Bilbao 3×3 (`v2.2`)
-Guggenheim & Puppy, Monte Artxanda & Funicular, Torre Iberdrola, Casco Viejo & Begoña, Estadio de San Mamés (anillo rojo nocturno), Teatro Arriaga, Euskalduna & Grúa Carola, Puente Zubizuri y Puente Colgante con barquilla animada sobre la Ría.
-
-*(Además, los **8 dioramas clásicos v1** siguen disponibles en la pestaña `v1`.)*
+*(Además, los **8 dioramas clásicos v1** siguen accesibles en `v1`.)*
 
 ---
 
-## 🚀 Arquitectura del motor v3.0
+## 🚀 Arquitectura del motor v4.0
 
 - **WebGL2 nativo 100 % propio (`src/webgl-voxel.js`, 0 dependencias):**
   - Render entero `960×540` (`×2 = 1920×1080`, `HD`) o `640×360` (`×3`, `Retro`) con `GL_NEAREST`.
-  - Mapa de sombras reales `2048×2048` + pipeline MRT (color+emisivo, normal, profundidad 16-bit + grupo) para biseles 1 px, contornos tinta 1 px, AO de contacto y bloom Bayer 4×4.
-  - **FBO de reflejos planares 3D en agua** + sombras de nubes en movimiento + niebla atmosférica por profundidad.
-  - Hasta **64 luces puntuales 3D** en tiempo real (monumentos, farolas, faros de vehículos y explosiones de fuegos artificiales).
-  - **Clima reactivo** (`Sol`, `Lluvia`, `Nieve`): nieve en tejados y peatones con abrigo/gorro; lluvia con asfalto mojado y paraguas 3D coloridos.
-- **Orquestador modular (`src/world.js` + `src/cities/`):** caché GPU instantánea de las 54 piezas, picker 3D de suelo para clic directo, modo `MIX` sandbox y dos modos `Reel` cinematográficos + exportación directa PNG `1920×1080` (`📷`) y WebM 60 fps (`🎥`).
+  - Mapa de sombras `2048×2048` con alcance adaptativo (`3×3` y `4×4`) + pipeline MRT (biseles 1 px, contornos tintados 1 px, AO de contacto, bloom Bayer 4×4).
+  - **Reflejos planares 3D reales en agua**, sombras de nubes, neblina atmosférica por profundidad, 64 luces puntuales 3D, partículas voxel (fuegos artificiales, fuentes, aves, olas rompiendo y estelas de barcos), ciclo solar continuo 24h (`src/styles.js`) y audio procedural Web Audio (`src/audio.js`).
 
 ---
 
@@ -111,23 +87,8 @@ Abre en el navegador: **http://127.0.0.1:5310/**
 
 ---
 
-## 🎮 Controles
-
-| Control | Acción |
-|---|---|
-| **Clic en el diorama** | Enfocar ese monumento (en ciudad) o elegir slot (en `MIX`) |
-| **Arrastrar / Rueda** | Rotar 360° la cámara isométrica y hacer zoom suave |
-| **`MAD` `BCN` `SEV` `BIO` `VLC` `GRX`** | Cambiar de ciudad con ensamblado animado |
-| **`MIX`** | Abrir el modo **Mezcla tu España** (54 piezas, presets y `🎲` aleatorio) |
-| **`Día` / `Tarde` / `Noche` / `CRT`** | Cambiar iluminación y cielo en tiempo real |
-| **`Sol` / `Lluvia` / `Nieve`** | Activar clima reactivo (paraguas, abrigos, nieve, bruma) |
-| **`🎆` / `⚡`** | Activar fuegos artificiales 3D / impulso de fuentes y trenes |
-| **`📷` / `🎥`** | Exportar postal PNG nativa `1920×1080` o grabar vídeo WebM 60 fps |
-
----
-
 ## 📄 Licencia
 
-Distribuido bajo licencia **MIT**. Consulta [LICENSE](LICENSE) para más detalles.
+Distribuido bajo licencia **MIT**. Consulta [LICENSE](LICENSE).
 
 Hecho por **finidi dev** (`@itsfinidi`).

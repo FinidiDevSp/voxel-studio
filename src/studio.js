@@ -1,13 +1,11 @@
 /**
- * Voxel Studio v3.0 — Orquestador Multi-Modo (6 Ciudades 3×3 + Mezcla tu España + Motor WebGL2 v3)
- * - 6 ciudades modulares de España (54 tiles): Madrid, Barcelona, Sevilla, Bilbao, Valencia y Granada
- * - Modo "Mezcla tu España" (sandbox 3×3 con presets, aleatorio y clic directo en el escenario)
- * - Reflejos planares 3D en agua, niebla atmosférica, aves, fuentes, fuegos artificiales y postal 1080p
+ * Voxel Studio v4.0 — Orquestador Multi-Modo (8 Ciudades 3×3 + Mega España 4×4 + Timelapse 24h + Audio)
  */
 
 import { VoxelCanvas } from './raster.js';
 import { ModularCityWorld } from './world.js';
-import { ALL_TILES, CITY_LIST, CITY_MAP, MIX_SLOTS } from './cities/index.js';
+import { StudioAudio } from './audio.js';
+import { ALL_TILES, CITY_LIST, CITY_MAP, MIX_SLOTS, MIX_SLOTS_4X4 } from './cities/index.js';
 import { STYLES, STYLE_ORDER } from './styles.js';
 import * as plazaToros from './scenes/plaza-toros.js';
 import * as patioAndaluz from './scenes/patio-andaluz.js';
@@ -31,28 +29,26 @@ export const SCENE_LIST = [
 export const SCENE_MAP = Object.fromEntries(SCENE_LIST.map(s => [s.meta.id, s]));
 
 const RES_PRESETS = {
-  hd: {
-    city: [960, 540],    // ×2 = 1920×1080 (pixel-art ultra fino)
-    single: [640, 360],  // ×3 = 1920×1080
-    quad: [480, 270],    // 2×2 = 960×540 -> ×2 = 1920×1080
-    oct: [240, 270],     // 4×2 = 960×540 -> ×2 = 1920×1080
-  },
-  retro: {
-    city: [640, 360],    // ×3 = 1920×1080
-    single: [384, 216],  // ×5 = 1920×1080
-    quad: [240, 135],    // 2×2 = 480×270 -> ×4 = 1920×1080
-    oct: [160, 180],     // 4×2 = 640×360 -> ×3 = 1920×1080
-  },
+  hd: { city: [960, 540], single: [640, 360], quad: [480, 270], oct: [240, 270] },
+  retro: { city: [640, 360], single: [384, 216], quad: [240, 135], oct: [160, 180] },
 };
 
 const BASE_YAW = Math.PI * 0.25;
 
-// Mapeo visual de los 9 slots de la cuadrícula 3×3 (fila -1 a +1, col -1 a +1) al índice en MIX_SLOTS
-const GRID_TO_SLOT_IDX = [
-  2, 1, 3, // row -1: (-1,-1), (0,-1), (+1,-1)
-  4, 0, 5, // row  0: (-1, 0), (0, 0), (+1, 0)
-  6, 7, 8, // row +1: (-1,+1), (0,+1), (+1,+1)
+// Mapeo visual de cuadrícula 3×3 (row -1..+1, col -1..+1) al índice en MIX_SLOTS
+const GRID3_TO_SLOT = [2, 1, 3, 4, 0, 5, 6, 7, 8];
+// Mapeo visual de cuadrícula 4×4 (row -1.5..+1.5, col -1.5..+1.5) al índice en MIX_SLOTS_4X4
+const GRID4_TO_SLOT = [
+  4, 5, 6, 7,
+  8, 0, 1, 9,
+  10, 2, 3, 11,
+  12, 13, 14, 15,
 ];
+
+function formatHour(h) {
+  const hr = ((h % 24) + 24) % 24;
+  return `${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor((hr % 1) * 60)).padStart(2, '0')}`;
+}
 
 export function mountStudio() {
   const params = new URLSearchParams(location.search);
@@ -63,15 +59,19 @@ export function mountStudio() {
   const gridEl = document.getElementById('grid');
   const cityHud = document.getElementById('city-hud');
   const mixPanel = document.getElementById('mix-panel');
+  const audio = new StudioAudio();
 
   const validViews = ['city', 'mix', 'reel', 'mix-reel', 'gallery', 'quadA', 'quadB', 'styles', 'hero'];
+  const urlHour = params.has('hour') ? parseFloat(params.get('hour')) : null;
   const state = {
     view: validViews.includes(params.get('view')) ? params.get('view') : 'city',
-    cityId: CITY_MAP[params.get('city')] ? params.get('city') : 'valencia',
+    cityId: CITY_MAP[params.get('city')] ? params.get('city') : 'sansebastian',
     tileId: params.get('tile') || 'all',
     assemble: ['assembled', 'exploded', 'single'].includes(params.get('assemble')) ? params.get('assemble') : 'assembled',
     sceneId: SCENE_MAP[params.get('scene')] ? params.get('scene') : 'sagrada-familia',
     styleId: STYLES[params.get('style')] ? params.get('style') : 'hora-dorada',
+    todHour: Number.isFinite(urlHour) ? urlHour : null,
+    timelapse: params.get('timelapse') === '1',
     weather: ['auto', 'clear', 'rain', 'storm', 'snow'].includes(params.get('weather')) ? params.get('weather') : 'clear',
     fireworks: params.get('fireworks') === '1',
     res: params.get('res') === 'retro' ? 'retro' : 'hd',
@@ -79,10 +79,15 @@ export function mountStudio() {
     orbit: params.get('orbit') === '1',
     selectedMixSlot: 0,
     yawOffset: 0,
+    pitchOffset: 0,
     zoomBias: 1.0,
     time: 0,
     reelTime: 0,
   };
+  if (state.timelapse && state.todHour === null) state.todHour = 10.0;
+
+  const urlMixGrid = parseInt(params.get('grid') || '3', 10) === 4 ? 4 : 3;
+  const urlMixSlots = params.get('slots') ? params.get('slots').split(',').filter(Boolean) : null;
 
   const instances = Object.fromEntries(SCENE_LIST.map(s => [s.meta.id, s.createScene()]));
   let slots = [];
@@ -94,21 +99,26 @@ export function mountStudio() {
   function isWebGLView() {
     return state.view === 'city' || state.view === 'mix' || state.view === 'reel' || state.view === 'mix-reel';
   }
-
   function isReelView() {
     return state.view === 'reel' || state.view === 'mix-reel';
   }
 
   function getCityPlaqueText() {
-    if (state.view === 'mix-reel') {
-      return lastCityRender?.reelMeta?.plaqueText || 'MEZCLA TU ESPAÑA · 6 CIUDADES';
+    if (isReelView() && lastCityRender?.reelMeta?.plaqueText) {
+      return lastCityRender.reelMeta.plaqueText;
     }
     if (state.view === 'mix') {
-      return `MEZCLA TU ESPAÑA · ${(cityWorld?.mixPresetName || 'SANDBOX').toUpperCase()}`;
+      const pName = (cityWorld?.mixPresetName || 'SANDBOX').toUpperCase();
+      if (cityWorld?.mixGridSize === 4) {
+        return pName.includes('4×4') ? `${pName} · 8 CIUDADES` : `MEGA ESPAÑA 4×4 · ${pName}`;
+      }
+      return `MEZCLA TU ESPAÑA 3×3 · ${pName}`;
     }
-    const activeCityId = (state.view === 'reel' && lastCityRender?.cityId) ? lastCityRender.cityId : state.cityId;
+    const activeCityId = (state.view === 'reel' && lastCityRender?.cityId && CITY_MAP[lastCityRender.cityId])
+      ? lastCityRender.cityId
+      : state.cityId;
     const city = CITY_MAP[activeCityId];
-    if (!city) return 'VALENCIA';
+    if (!city) return 'SAN SEBASTIÁN';
     if (state.view === 'city' && state.tileId !== 'all') {
       const tDef = city.tiles.find(t => t.id === state.tileId);
       if (tDef) return `${city.name.toUpperCase()} · ${tDef.title.toUpperCase()}`;
@@ -158,15 +168,19 @@ export function mountStudio() {
   function renderMixMiniGrid() {
     const grid = document.getElementById('mix-mini');
     if (!grid || !cityWorld) return;
+    const is4 = cityWorld.mixGridSize === 4;
+    grid.classList.toggle('grid4', is4);
     grid.innerHTML = '';
-    for (const slotIdx of GRID_TO_SLOT_IDX) {
+    const orderMap = is4 ? GRID4_TO_SLOT : GRID3_TO_SLOT;
+    const slotDefs = is4 ? MIX_SLOTS_4X4 : MIX_SLOTS;
+    for (const slotIdx of orderMap) {
       const key = cityWorld.mixKeys[slotIdx] || '';
       const info = ALL_TILES.find(t => t.key === key);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'mix-cell' + (slotIdx === state.selectedMixSlot ? ' selected' : '');
-      btn.textContent = info ? `${info.cityShort}` : `${slotIdx + 1}`;
-      btn.title = info ? `${MIX_SLOTS[slotIdx].label}: ${info.cityName} · ${info.title}` : MIX_SLOTS[slotIdx].label;
+      btn.textContent = info ? info.cityShort : `${slotIdx + 1}`;
+      btn.title = info ? `${slotDefs[slotIdx].label}: ${info.cityName} · ${info.title}` : slotDefs[slotIdx].label;
       btn.addEventListener('click', () => {
         state.selectedMixSlot = slotIdx;
         renderMixMiniGrid();
@@ -174,6 +188,9 @@ export function mountStudio() {
       });
       grid.appendChild(btn);
     }
+    document.querySelectorAll('[data-mix-grid]').forEach(b => {
+      b.classList.toggle('active', parseInt(b.dataset.mixGrid, 10) === cityWorld.mixGridSize);
+    });
   }
 
   function drawCityPlaqueOnCtx(ctx, text) {
@@ -219,13 +236,7 @@ export function mountStudio() {
     const isTall = sceneId === 'sagrada-familia';
     const cyRatio = isTall ? 0.70 : 0.57;
     const scaleMul = isTall ? 0.82 : sceneId === 'chiringuito' || sceneId === 'clasico' ? 0.90 : 0.91;
-
-    rc.setCamera({
-      yaw,
-      scale: baseScale * scaleMul,
-      cx: rc.w * 0.5,
-      cy: rc.h * cyRatio,
-    });
+    rc.setCamera({ yaw, scale: baseScale * scaleMul, cx: rc.w * 0.5, cy: rc.h * cyRatio });
   }
 
   function buildCitySlot() {
@@ -245,19 +256,26 @@ export function mountStudio() {
     cityCanvas = canvas;
     cityWorld = new ModularCityWorld(canvas, w, h);
 
-    // Clic directo sobre un monumento del tablero 3×3 (sin arrastre) para enfocarlo o seleccionar slot en MIX
+    if (urlMixSlots && urlMixSlots.length > 0) {
+      cityWorld.setMixKeysFromArray(urlMixSlots, urlMixGrid, 'Compartida');
+    } else if (urlMixGrid === 4) {
+      cityWorld.applyMixPreset('mega16', true);
+    }
+
     canvas.addEventListener('click', e => {
       if (draggingMoved || !cityWorld || isReelView()) return;
       const rect = canvas.getBoundingClientRect();
       const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const ndcY = 1 - ((e.clientY - rect.top) / rect.height) * 2;
-      const hit = cityWorld.pickGridCoord(ndcX, ndcY);
+      const hit = cityWorld.pickGridCoord(ndcX, ndcY, state.view === 'mix');
       if (!hit) return;
 
       if (state.view === 'mix') {
-        const idx = MIX_SLOTS.findIndex(s => s.col === hit.col && s.row === hit.row);
+        const slotDefs = cityWorld.getActiveMixSlots();
+        const idx = slotDefs.findIndex(s => Math.abs(s.col - hit.col) < 0.1 && Math.abs(s.row - hit.row) < 0.1);
         if (idx >= 0) {
           state.selectedMixSlot = idx;
+          audio.playSnap(1.05);
           renderMixMiniGrid();
           populateMixTileSelect();
         }
@@ -268,6 +286,7 @@ export function mountStudio() {
           state.tileId = (state.tileId === tDef.id) ? 'all' : tDef.id;
           state.zoomBias = 1.0;
           cityWorld.setFocusTile(state.tileId);
+          audio.playSnap(state.tileId === 'all' ? 0.85 : 1.15);
           syncUI();
           renderFrame();
         }
@@ -304,15 +323,12 @@ export function mountStudio() {
     for (let i = 0; i < count; i++) {
       const cell = document.createElement('div');
       cell.className = 'cell';
-
       const canvas = document.createElement('canvas');
       canvas.width = w;
       canvas.height = h;
       const rc = new VoxelCanvas(canvas, w, h);
-
       const badge = document.createElement('div');
       badge.className = 'cell-badge';
-
       cell.append(canvas, badge);
       gridEl.appendChild(cell);
 
@@ -321,7 +337,6 @@ export function mountStudio() {
         const cfg = getV1SlotConfig(i);
         if (cfg) instances[cfg.sceneId].trigger();
       });
-
       cell.addEventListener('dblclick', () => {
         const cfg = getV1SlotConfig(i);
         if (!cfg) return;
@@ -331,7 +346,6 @@ export function mountStudio() {
         syncUI();
         renderFrame();
       });
-
       slots.push({ cell, canvas, rc, badge, index: i, isCity: false });
     }
   }
@@ -369,7 +383,6 @@ export function mountStudio() {
       }
       return;
     }
-
     const want = state.view === 'hero' ? 'single' : state.view === 'gallery' ? 'oct' : 'quad';
     const key = `v1:${want}:${state.res}`;
     if (key !== currentLayout) {
@@ -390,16 +403,18 @@ export function mountStudio() {
     if (isWebGLView() && cityWorld) {
       const savedHalfH = cityWorld.camHalfH;
       if (state.view === 'city' || state.view === 'mix') {
-        cityWorld.camHalfH = Math.max(4.8, Math.min(24.0, savedHalfH * state.zoomBias));
+        cityWorld.camHalfH = Math.max(4.8, Math.min(28.0, savedHalfH * state.zoomBias));
       }
       lastCityRender = cityWorld.render({
         time: state.time,
         mode: state.view,
         reelTime: state.reelTime,
         styleId: state.styleId,
+        todHour: state.todHour,
         weather: state.weather,
         fireworks: state.fireworks,
         yawOffset: state.yawOffset,
+        pitchOffset: state.pitchOffset,
         orbit: state.orbit,
         demo: state.demo,
       });
@@ -410,18 +425,25 @@ export function mountStudio() {
         cityPlaqueEl.style.display = hidePlaque ? 'none' : '';
         cityPlaqueEl.textContent = `·  ${getCityPlaqueText()}  ·`;
       }
+      const todLabel = document.getElementById('tod-label');
+      const todSlider = document.getElementById('tod-slider');
+      if (todLabel && state.todHour !== null) {
+        todLabel.textContent = formatHour(state.todHour);
+        if (todSlider && document.activeElement !== todSlider) todSlider.value = String((state.todHour % 24).toFixed(1));
+      }
       if (cityHud) {
         if (state.view === 'mix') {
           cityHud.style.display = '';
+          const slotDefs = cityWorld.getActiveMixSlots();
           const info = ALL_TILES.find(t => t.key === cityWorld.mixKeys[state.selectedMixSlot]);
-          cityHud.textContent = `MEZCLA TU ESPAÑA · Slot ${MIX_SLOTS[state.selectedMixSlot].label}: ${info ? info.cityName + ' · ' + info.title : ''} · Clic en el mapa para elegir slot`;
+          cityHud.textContent = `MEZCLA ${cityWorld.mixGridSize}×${cityWorld.mixGridSize} · ${slotDefs[state.selectedMixSlot]?.label || ''}: ${info ? info.cityName + ' · ' + info.title : ''} · Arrastra X/Y para rotar e inclinar`;
         } else if (state.view === 'city') {
           const city = CITY_MAP[state.cityId];
           const tDef = city.tiles.find(t => t.id === state.tileId);
           cityHud.style.display = '';
           cityHud.textContent = tDef
-            ? `${city.name.toUpperCase()} · ${tDef.title} · Clic para volver a 3×3`
-            : `${city.name.toUpperCase()} 3×3 · Clic en un monumento para enfocar · Arrastra para rotar`;
+            ? `${city.name.toUpperCase()} · ${tDef.title} · Clic para volver · Arrastra X/Y`
+            : `${city.name.toUpperCase()} 3×3 · Clic en monumento · Arrastra X/Y para rotar e inclinar`;
         } else {
           cityHud.style.display = 'none';
         }
@@ -472,21 +494,11 @@ export function mountStudio() {
     if (n === 1) {
       compCtx.drawImage(slots[0].canvas, 0, 0, 1920, 1080);
     } else if (n === 4) {
-      const gap = 4;
-      const cw = (1920 - gap) / 2;
-      const ch = (1080 - gap) / 2;
-      for (let i = 0; i < 4; i++) {
-        const col = i % 2, row = (i / 2) | 0;
-        compCtx.drawImage(slots[i].canvas, col * (cw + gap), row * (ch + gap), cw, ch);
-      }
+      const gap = 4, cw = (1920 - gap) / 2, ch = (1080 - gap) / 2;
+      for (let i = 0; i < 4; i++) compCtx.drawImage(slots[i].canvas, (i % 2) * (cw + gap), ((i / 2) | 0) * (ch + gap), cw, ch);
     } else if (n === 8) {
-      const gap = 4;
-      const cw = (1920 - gap * 3) / 4;
-      const ch = (1080 - gap) / 2;
-      for (let i = 0; i < 8; i++) {
-        const col = i % 4, row = (i / 4) | 0;
-        compCtx.drawImage(slots[i].canvas, col * (cw + gap), row * (ch + gap), cw, ch);
-      }
+      const gap = 4, cw = (1920 - gap * 3) / 4, ch = (1080 - gap) / 2;
+      for (let i = 0; i < 8; i++) compCtx.drawImage(slots[i].canvas, (i % 4) * (cw + gap), ((i / 4) | 0) * (ch + gap), cw, ch);
     }
 
     if (isWebGLView()) {
@@ -525,10 +537,10 @@ export function mountStudio() {
         compCtx.textBaseline = 'middle';
         compCtx.fillStyle = '#fff6ce';
         compCtx.font = '700 44px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText(r.endTitle || 'VOXEL STUDIO 3.0 · VALENCIA + GRANADA', 960, by + 78);
+        compCtx.fillText(r.endTitle || 'VOXEL STUDIO 4.0 · DONOSTIA + TOLEDO', 960, by + 78);
         compCtx.fillStyle = '#9cc4ff';
         compCtx.font = '600 26px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText(r.endSub || '6 MODULAR CITIES · WATER REFLECTIONS · 3D FIREWORKS', 960, by + 148);
+        compCtx.fillText(r.endSub || '8 CITIES · 24H TIMELAPSE · MEGA 4×4 · PURE WEBGL2', 960, by + 148);
         compCtx.restore();
       }
     }
@@ -543,7 +555,7 @@ export function mountStudio() {
   function exportPNG() {
     blitComposite();
     const a = document.createElement('a');
-    a.download = `voxel-studio-v3-${state.view}-${state.view === 'mix' ? 'espana' : state.cityId}-${state.styleId}.png`;
+    a.download = `voxel-studio-v4-${state.view}-${state.view === 'mix' ? 'espana' : state.cityId}.png`;
     a.href = compCanvas.toDataURL('image/png');
     a.click();
   }
@@ -570,7 +582,7 @@ export function mountStudio() {
       const blob = new Blob(recChunks, { type: mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.download = `voxel-studio-v3-${state.view}-${state.cityId}.webm`;
+      a.download = `voxel-studio-v4-${state.view}-${state.cityId}.webm`;
       a.href = url;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
@@ -581,13 +593,31 @@ export function mountStudio() {
     recorder.start(250);
   }
 
+  function buildShareURL() {
+    const u = new URL(location.href);
+    u.search = '';
+    u.searchParams.set('view', 'mix');
+    if (cityWorld) {
+      u.searchParams.set('grid', String(cityWorld.mixGridSize));
+      u.searchParams.set('slots', cityWorld.mixKeys.join(','));
+    }
+    if (state.todHour !== null) u.searchParams.set('hour', state.todHour.toFixed(1));
+    else u.searchParams.set('style', state.styleId);
+    if (state.weather !== 'clear') u.searchParams.set('weather', state.weather);
+    if (state.fireworks) u.searchParams.set('fireworks', '1');
+    return u.toString();
+  }
+
   function step(dt, skipRender = false) {
     state.time += dt;
     if (isReelView()) state.reelTime += dt;
+    if (state.timelapse && !isReelView()) {
+      state.todHour = ((state.todHour ?? 10.0) + dt * 1.15) % 24;
+    }
 
     ensureLayout();
     if (isWebGLView() && cityWorld) {
-      cityWorld.update(dt);
+      cityWorld.update(dt, state.view === 'mix');
     } else {
       const visibleIds = new Set();
       for (let i = 0; i < slots.length; i++) {
@@ -602,19 +632,24 @@ export function mountStudio() {
     if (!skipRender) renderFrame();
   }
 
-  let dragging = false, draggingMoved = false, dragStartX = 0, dragStartYaw = 0;
+  // Arrastre X (rotar 360°) + arrastre Y (inclinar ángulo pitch libre!) + rueda zoom
+  let dragging = false, draggingMoved = false, dragStartX = 0, dragStartY = 0, dragStartYaw = 0, dragStartPitch = 0;
   stage.addEventListener('pointerdown', e => {
     if (e.target.closest('#bar') || e.target.closest('#mix-panel')) return;
     dragging = true;
     draggingMoved = false;
     dragStartX = e.clientX;
+    dragStartY = e.clientY;
     dragStartYaw = state.yawOffset;
+    dragStartPitch = state.pitchOffset;
   });
   window.addEventListener('pointermove', e => {
     if (!dragging) return;
     const dx = e.clientX - dragStartX;
-    if (Math.abs(dx) > 5) draggingMoved = true;
+    const dy = e.clientY - dragStartY;
+    if (Math.abs(dx) > 5 || Math.abs(dy) > 5) draggingMoved = true;
     state.yawOffset = dragStartYaw + dx * 0.008;
+    state.pitchOffset = Math.max(-0.30, Math.min(0.42, dragStartPitch + dy * 0.005));
   });
   window.addEventListener('pointerup', () => { dragging = false; });
 
@@ -628,7 +663,7 @@ export function mountStudio() {
     document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
     document.querySelectorAll('[data-city]').forEach(b => b.classList.toggle('active', state.view === 'city' && b.dataset.city === state.cityId));
     document.querySelectorAll('[data-assemble]').forEach(b => b.classList.toggle('active', b.dataset.assemble === state.assemble));
-    document.querySelectorAll('[data-style]').forEach(b => b.classList.toggle('active', b.dataset.style === state.styleId));
+    document.querySelectorAll('[data-style]').forEach(b => b.classList.toggle('active', state.todHour === null && b.dataset.style === state.styleId));
     document.querySelectorAll('[data-weather]').forEach(b => b.classList.toggle('active', b.dataset.weather === state.weather));
 
     const grpCity = document.getElementById('grp-city');
@@ -650,15 +685,29 @@ export function mountStudio() {
 
     const singleBtn = document.querySelector('[data-assemble="single"]');
     if (singleBtn) {
-      const labels = { madrid: 'Km 0', barcelona: 'Sagrada', sevilla: 'Giralda', bilbao: 'Gugg', valencia: 'Hemisfèric', granada: 'Alhambra' };
+      const labels = {
+        madrid: 'Km 0', barcelona: 'Sagrada', sevilla: 'Giralda', bilbao: 'Gugg',
+        valencia: 'Hemisfèric', granada: 'Alhambra', sansebastian: 'La Concha', toledo: 'Alcázar',
+      };
       singleBtn.textContent = state.view === 'mix' ? 'Centro' : (labels[state.cityId] || 'Centro');
     }
 
-    const orbitBtn = document.getElementById('btn-orbit');
-    if (orbitBtn) orbitBtn.classList.toggle('active', state.orbit);
+    const btn24h = document.getElementById('btn-24h');
+    if (btn24h) btn24h.classList.toggle('active', state.timelapse || state.todHour !== null);
 
-    const fwBtn = document.getElementById('btn-fireworks');
-    if (fwBtn) fwBtn.classList.toggle('active', state.fireworks);
+    const todLabel = document.getElementById('tod-label');
+    if (todLabel) {
+      const defaultH = state.styleId === 'sol-agosto' ? 13.0 : state.styleId === 'noche-verbena' ? 23.0 : 18.5;
+      todLabel.textContent = formatHour(state.todHour ?? defaultH);
+    }
+
+    document.getElementById('btn-orbit')?.classList.toggle('active', state.orbit);
+    document.getElementById('btn-fireworks')?.classList.toggle('active', state.fireworks);
+    const audBtn = document.getElementById('btn-audio');
+    if (audBtn) {
+      audBtn.textContent = audio.enabled ? '🔊' : '🔇';
+      audBtn.classList.toggle('active', audio.enabled);
+    }
 
     const resBtn = document.getElementById('btn-res');
     if (resBtn) {
@@ -683,6 +732,7 @@ export function mountStudio() {
         cityWorld.setAssembleMode('assembled');
         cityWorld.setFocusTile('all');
       }
+      audio.playSnap(1.0);
       syncUI();
       renderFrame();
     });
@@ -703,6 +753,7 @@ export function mountStudio() {
         cityWorld.setFocusTile('all');
         cityWorld.assembleValue = 0.0;
       }
+      audio.playSnap(1.1);
       syncUI();
       renderFrame();
     });
@@ -722,6 +773,7 @@ export function mountStudio() {
         cityWorld.setAssembleMode(state.assemble);
         cityWorld.setFocusTile(state.view === 'mix' ? 'all' : state.tileId);
       }
+      audio.playSnap(0.95);
       syncUI();
       renderFrame();
     });
@@ -737,22 +789,39 @@ export function mountStudio() {
       cityWorld?.setAssembleMode('assembled');
     }
     cityWorld?.setFocusTile(state.tileId);
+    audio.playSnap(1.12);
     syncUI();
     renderFrame();
   });
 
-  // Controles del panel "Mezcla tu España"
+  // Panel "Mezcla tu España" (3×3 / 4×4 / Share URL)
   document.getElementById('mix-tile-select')?.addEventListener('change', e => {
     if (!cityWorld) return;
     cityWorld.setMixSlot(state.selectedMixSlot, e.target.value);
+    audio.playSwapSequence();
     renderMixMiniGrid();
     renderFrame();
+  });
+
+  document.querySelectorAll('[data-mix-grid]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!cityWorld) return;
+      const g = parseInt(btn.dataset.mixGrid, 10);
+      state.selectedMixSlot = 0;
+      cityWorld.setMixGridSize(g);
+      audio.playSwapSequence();
+      renderMixMiniGrid();
+      populateMixTileSelect();
+      renderFrame();
+    });
   });
 
   document.querySelectorAll('[data-mix-preset]').forEach(btn => {
     btn.addEventListener('click', () => {
       if (!cityWorld) return;
+      state.selectedMixSlot = 0;
       cityWorld.applyMixPreset(btn.dataset.mixPreset);
+      audio.playSwapSequence();
       renderMixMiniGrid();
       populateMixTileSelect();
       renderFrame();
@@ -762,16 +831,23 @@ export function mountStudio() {
   document.getElementById('btn-mix-rand')?.addEventListener('click', () => {
     if (!cityWorld) return;
     cityWorld.randomizeMix();
+    audio.playSwapSequence();
     renderMixMiniGrid();
     populateMixTileSelect();
     renderFrame();
   });
 
-  document.getElementById('btn-mix-reel')?.addEventListener('click', () => {
-    state.view = 'mix-reel';
-    state.reelTime = 0;
-    syncUI();
-    renderFrame();
+  document.getElementById('btn-mix-share')?.addEventListener('click', async () => {
+    const shareBtn = document.getElementById('btn-mix-share');
+    const url = buildShareURL();
+    try {
+      await navigator.clipboard.writeText(url);
+      if (shareBtn) { shareBtn.textContent = '✓'; setTimeout(() => { shareBtn.textContent = '🔗'; }, 1500); }
+    } catch {
+      window.prompt('Copia el enlace de tu Mezcla:', url);
+    }
+    history.replaceState(null, '', url);
+    audio.playChime();
   });
 
   document.getElementById('scene-select')?.addEventListener('change', e => {
@@ -785,6 +861,8 @@ export function mountStudio() {
   document.querySelectorAll('[data-style]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.styleId = btn.dataset.style;
+      state.todHour = null;
+      state.timelapse = false;
       if (!isWebGLView() && state.view !== 'hero') state.view = 'hero';
       if (isReelView()) state.view = state.view === 'mix-reel' ? 'mix' : 'city';
       syncUI();
@@ -792,9 +870,28 @@ export function mountStudio() {
     });
   });
 
+  document.getElementById('btn-24h')?.addEventListener('click', () => {
+    state.timelapse = !state.timelapse;
+    if (state.timelapse) {
+      if (state.todHour === null) state.todHour = 9.5;
+      if (isReelView()) state.view = 'city';
+    }
+    syncUI();
+    renderFrame();
+  });
+
+  document.getElementById('tod-slider')?.addEventListener('input', e => {
+    state.todHour = parseFloat(e.target.value);
+    state.timelapse = false;
+    if (isReelView()) state.view = 'city';
+    syncUI();
+    renderFrame();
+  });
+
   document.querySelectorAll('[data-weather]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.weather = btn.dataset.weather;
+      audio.setAmbience(state.weather);
       syncUI();
       renderFrame();
     });
@@ -805,9 +902,15 @@ export function mountStudio() {
   document.getElementById('btn-orbit')?.addEventListener('click', () => { state.orbit = !state.orbit; syncUI(); });
   document.getElementById('btn-fireworks')?.addEventListener('click', () => {
     state.fireworks = !state.fireworks;
-    if (state.fireworks && state.styleId !== 'noche-verbena') state.styleId = 'noche-verbena';
+    if (state.fireworks && state.styleId !== 'noche-verbena' && state.todHour === null) state.styleId = 'noche-verbena';
+    if (state.fireworks) audio.playFireworkPop();
     syncUI();
     renderFrame();
+  });
+  document.getElementById('btn-audio')?.addEventListener('click', () => {
+    audio.toggle();
+    audio.setAmbience(state.weather);
+    syncUI();
   });
   document.getElementById('btn-res')?.addEventListener('click', () => {
     state.res = state.res === 'hd' ? 'retro' : 'hd';
@@ -815,6 +918,7 @@ export function mountStudio() {
     renderFrame();
   });
   document.getElementById('btn-action')?.addEventListener('click', () => {
+    audio.playChime();
     if (isWebGLView() && cityWorld) cityWorld.triggerAction();
     else if (state.view === 'gallery') SCENE_LIST.forEach(s => instances[s.meta.id].trigger());
     else instances[state.sceneId].trigger();
@@ -825,10 +929,13 @@ export function mountStudio() {
   window.addEventListener('keydown', e => {
     if (e.key === ' ') {
       e.preventDefault();
+      audio.playChime();
       if (isWebGLView() && cityWorld) cityWorld.triggerAction();
       else instances[state.sceneId].trigger();
     } else if (e.key === 'ArrowLeft') state.yawOffset -= Math.PI * 0.25;
     else if (e.key === 'ArrowRight') state.yawOffset += Math.PI * 0.25;
+    else if (e.key === 'ArrowUp') state.pitchOffset = Math.max(-0.30, state.pitchOffset - 0.08);
+    else if (e.key === 'ArrowDown') state.pitchOffset = Math.min(0.42, state.pitchOffset + 0.08);
   });
 
   // API determinista para capturas nativas 1920×1080 y grabación 60 fps
@@ -843,10 +950,7 @@ export function mountStudio() {
         state.cityId = id;
         state.view = 'city';
         state.tileId = 'all';
-        if (cityWorld) {
-          cityWorld.loadCity(id);
-          cityWorld.setFocusTile('all');
-        }
+        if (cityWorld) { cityWorld.loadCity(id); cityWorld.setFocusTile('all'); }
         syncUI();
         renderFrame();
       }
@@ -855,7 +959,7 @@ export function mountStudio() {
       state.tileId = id || 'all';
       if (cityWorld) {
         cityWorld.setFocusTile(state.tileId);
-        for (let k = 0; k < 45; k++) cityWorld.update(0.1);
+        for (let k = 0; k < 45; k++) cityWorld.update(0.1, state.view === 'mix');
       }
       syncUI();
       renderFrame();
@@ -867,7 +971,7 @@ export function mountStudio() {
         if (instant) {
           cityWorld.assembleValue = mode === 'single' ? 0 : 1;
           cityWorld.explodeGap = mode === 'exploded' ? 2.6 : 0;
-          for (let k = 0; k < 45; k++) cityWorld.update(0.1);
+          for (let k = 0; k < 45; k++) cityWorld.update(0.1, state.view === 'mix');
         }
       }
       syncUI();
@@ -880,7 +984,7 @@ export function mountStudio() {
         cityWorld.setAssembleMode('assembled');
         cityWorld.assembleValue = 1.0;
         cityWorld.explodeGap = 0.0;
-        for (let k = 0; k < 45; k++) cityWorld.update(0.1);
+        for (let k = 0; k < 45; k++) cityWorld.update(0.1, true);
       }
       syncUI();
       renderFrame();
@@ -890,21 +994,13 @@ export function mountStudio() {
       renderMixMiniGrid();
       renderFrame();
     },
-    setReelTime(sec) {
-      state.view = 'reel';
-      state.reelTime = sec;
-      state.time = sec;
-      renderFrame();
-    },
-    setMixReelTime(sec) {
-      state.view = 'mix-reel';
-      state.reelTime = sec;
-      state.time = sec;
-      renderFrame();
-    },
+    setHour(h) { state.todHour = h; state.timelapse = false; syncUI(); renderFrame(); },
+    setPitch(offset) { state.pitchOffset = offset; renderFrame(); },
+    setReelTime(sec) { state.view = 'reel'; state.reelTime = sec; state.time = sec; renderFrame(); },
+    setMixReelTime(sec) { state.view = 'mix-reel'; state.reelTime = sec; state.time = sec; renderFrame(); },
     setFireworks(on) { state.fireworks = !!on; syncUI(); renderFrame(); },
     setScene(id) { if (SCENE_MAP[id]) { state.sceneId = id; syncUI(); renderFrame(); } },
-    setStyle(id) { if (STYLES[id]) { state.styleId = id; syncUI(); renderFrame(); } },
+    setStyle(id) { if (STYLES[id]) { state.styleId = id; state.todHour = null; state.timelapse = false; syncUI(); renderFrame(); } },
     setWeather(w) { state.weather = w; syncUI(); renderFrame(); },
     setYaw(rad) { state.yawOffset = rad; renderFrame(); },
     trigger() { if (cityWorld) cityWorld.triggerAction(); else instances[state.sceneId]?.trigger(); },

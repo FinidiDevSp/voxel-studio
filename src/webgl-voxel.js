@@ -539,18 +539,20 @@ export class VoxelMeshBuilder {
       }
     };
 
-    if (type === 'bus' || type === 'bcn-bus' || type === 'sev-bus' || type === 'val-bus' || type === 'grx-bus' || type === 'tram') {
+    if (type === 'bus' || type === 'bcn-bus' || type === 'sev-bus' || type === 'val-bus' || type === 'grx-bus' || type === 'dbus' || type === 'tol-bus' || type === 'tram') {
       const busCol = type === 'bcn-bus' ? [204, 44, 48]
         : type === 'sev-bus' ? [232, 118, 38]
         : type === 'val-bus' ? [196, 36, 46]
         : type === 'grx-bus' ? [216, 46, 52]
+        : type === 'dbus' ? [42, 148, 122]
+        : type === 'tol-bus' ? [184, 52, 48]
         : type === 'tram' ? [56, 152, 92]
         : [42, 118, 212];
       const halfLen = type === 'tram' ? 1.18 : 0.88;
       localBox(-halfLen, -0.34, 0.08, halfLen, 0.34, 0.64, busCol, MAT_ACTOR);
-      if (type === 'val-bus' || type === 'grx-bus') {
-        // Franja blanca característica EMT Valencia / Granada
-        localBox(-halfLen + 0.02, -0.352, 0.22, halfLen - 0.02, 0.352, 0.31, [244, 242, 238], MAT_ACTOR);
+      if (type === 'val-bus' || type === 'grx-bus' || type === 'dbus' || type === 'tol-bus') {
+        const stripeCol = type === 'dbus' ? [46, 108, 194] : type === 'tol-bus' ? [238, 194, 72] : [244, 242, 238];
+        localBox(-halfLen + 0.02, -0.352, 0.22, halfLen - 0.02, 0.352, 0.31, stripeCol, MAT_ACTOR);
       }
       localBox(-halfLen + 0.06, -0.35, 0.34, halfLen - 0.06, 0.35, 0.56, [186, 224, 248], MAT_GLASS, 0.9);
       localBox(-halfLen + 0.04, -0.30, 0.64, halfLen - 0.04, 0.30, 0.70, isSnow ? [242, 248, 255] : [238, 242, 248], MAT_ACTOR);
@@ -697,6 +699,64 @@ export class VoxelMeshBuilder {
     const p2x = x + 0.15 * cos, p2y = y + 0.15 * sin;
     this.box(p2x - 0.08, p2y - 0.08, z + 0.14 + bob, p2x + 0.08, p2y + 0.08, z + 0.32 + bob, [74, 146, 212], { mat: MAT_ACTOR, group: g });
     this.box(p2x - 0.06, p2y - 0.06, z + 0.32 + bob, p2x + 0.06, p2y + 0.06, z + 0.43 + bob, [240, 200, 168], { mat: MAT_ACTOR, group: g });
+    this.boatWake(x, y, z + 0.02, yaw, time, 0.95);
+  }
+
+  /**
+   * Estela de espuma pixel-art en V detrás de barcos, veleros y barquitas.
+   */
+  boatWake(x, y, z, yaw, time, len = 1.45) {
+    const g = this.nextGroup();
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    for (let k = 0; k < 4; k++) {
+      const u = ((time * 1.15 + k * 0.25) % 1);
+      const back = 0.55 + u * len;
+      const spread = 0.16 + u * 0.42;
+      const sz = 0.095 * (1 - u * 0.55);
+      const col = u < 0.45 ? [232, 248, 255] : [164, 224, 242];
+      for (const sgn of [-1, 1]) {
+        const wx = x - cos * back - sin * spread * sgn;
+        const wy = y - sin * back + cos * spread * sgn;
+        this.box(wx - sz, wy - sz, z, wx + sz, wy + sz, z + 0.035, col, { mat: MAT_EMISSIVE, param: 0.28 * (1 - u), group: g });
+      }
+    }
+  }
+
+  /**
+   * Olas con espuma blanca rompiendo contra la orilla o acantilados (Peine del Viento, La Concha, Zurriola).
+   */
+  waveSplash(cx, cy, z, time, dirX = 0, dirY = -1, width = 2.4, boost = 0) {
+    const g = this.nextGroup();
+    const len = Math.hypot(dirX, dirY) || 1;
+    const dx = dirX / len, dy = dirY / len;
+    const px = -dy, py = dx;
+    const cycle = (time * (0.62 + boost * 0.35) + (cx * 0.13 + cy * 0.17)) % 1;
+    // Cresta de espuma avanzando hacia la roca/orilla
+    const adv = -1.15 + cycle * 1.25;
+    const count = 6;
+    for (let i = 0; i < count; i++) {
+      const f = (i / (count - 1) - 0.5) * width;
+      const wx = cx + px * f + dx * adv;
+      const wy = cy + py * f + dy * adv;
+      const h = (cycle > 0.68 ? Math.sin(((cycle - 0.68) / 0.32) * Math.PI) * (0.48 + boost * 0.35) : 0.08);
+      const sz = 0.14 + (cycle > 0.72 ? 0.06 : 0);
+      const col = cycle > 0.68 ? [242, 250, 255] : [184, 234, 248];
+      this.box(wx - sz, wy - sz, z, wx + sz, wy + sz, z + 0.06 + h * (0.6 + 0.4 * Math.sin(i * 1.7 + time * 4)), col, {
+        mat: MAT_EMISSIVE, param: cycle > 0.68 ? 0.42 : 0.22, group: g,
+      });
+    }
+  }
+
+  /**
+   * Surfista voxel deslizando sobre una ola (Zurriola, San Sebastián).
+   */
+  surfer(x, y, z, yaw, time, boardRGB = [244, 198, 48]) {
+    const g = this.nextGroup();
+    const bob = Math.sin(time * 4.2 + x) * 0.04;
+    this.box(x - 0.36, y - 0.12, z + bob, x + 0.36, y + 0.12, z + 0.06 + bob, boardRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.box(x - 0.08, y - 0.08, z + 0.06 + bob, x + 0.08, y + 0.08, z + 0.42 + bob, [36, 42, 54], { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.box(x - 0.07, y - 0.07, z + 0.42 + bob, x + 0.07, y + 0.07, z + 0.55 + bob, [238, 198, 166], { mat: MAT_ACTOR, group: g });
+    this.boatWake(x, y, z + 0.01, yaw, time, 0.85);
   }
 
   /**
@@ -718,6 +778,7 @@ export class VoxelMeshBuilder {
         mat: MAT_ACTOR, rotZ: yaw, group: g,
       });
     }
+    this.boatWake(x, y, z + 0.02, yaw, time, 1.35);
   }
 
   /**
@@ -732,6 +793,7 @@ export class VoxelMeshBuilder {
       mat: nightFactor > 0.35 ? MAT_EMISSIVE : MAT_GLASS, param: nightFactor > 0.35 ? 0.55 * nightFactor : 0.7, rotZ: yaw, group: g,
     });
     this.box(x - 0.58, y - 0.28, z + 0.50 + bob, x + 0.55, y + 0.28, z + 0.58 + bob, hullRGB, { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    this.boatWake(x, y, z + 0.02, yaw, time, 1.85);
   }
 
   /**
@@ -751,6 +813,7 @@ export class VoxelMeshBuilder {
     this.box(bx - 0.12, by - 0.12, z + 0.53 + bob, bx + 0.12, by + 0.12, z + 0.58 + bob, [236, 206, 126], { mat: MAT_ACTOR, group: g });
     const tilt = Math.sin(time * 2.2) * 0.18;
     this.box(bx + 0.06, by + 0.12, z + 0.02 + bob, bx + 0.11, by + 0.17, z + 0.96 + bob, [196, 152, 92], { mat: MAT_ACTOR, skewX: tilt, group: g });
+    this.boatWake(x, y, z + 0.02, yaw, time, 1.15);
   }
 
   /**
@@ -1264,6 +1327,7 @@ uniform float uNightFactor;
 uniform int uCRT;
 uniform float uMistAmount;
 uniform vec3 uMistColor;
+uniform vec2 uSunPos;
 
 float bayer4(vec2 p) {
   int x = int(mod(p.x, 4.0));
@@ -1303,8 +1367,9 @@ vec3 renderSky(vec2 px, vec2 uv, float bv) {
     if (mod(px.x, 40.0) < 1.0 && mod(px.y, 2.0) < 1.0) sky = vec3(0.22, 0.12, 0.04);
   }
 
-  // Estrellas centelleantes de noche y CRT
-  if (uSkyMode == 2 || uSkyMode == 3) {
+  // Estrellas centelleantes apareciendo suavemente al caer la noche
+  float starAlpha = (uSkyMode == 3) ? 1.0 : smoothstep(0.54, 0.90, uNightFactor);
+  if (starAlpha > 0.02) {
     vec2 cell = floor(px / 18.0);
     vec2 local = fract(px / 18.0) * 18.0;
     float h = hash21(cell);
@@ -1313,13 +1378,13 @@ vec3 renderSky(vec2 px, vec2 uv, float bv) {
       float d = length(local - sp);
       float tw = 0.5 + 0.5 * sin(uTime * (1.8 + h * 3.0) + h * 40.0);
       if (d < 0.9 && tw > 0.35) {
-        sky = mix(sky, vec3(0.95, 0.97, 1.0), tw);
+        sky = mix(sky, vec3(0.95, 0.97, 1.0), tw * starAlpha);
       }
     }
   }
 
-  // Sol o Luna creciente con halo Bayer fino
-  vec2 sunPos = vec2(uRes.x * 0.15, uRes.y * (uSkyMode == 1 ? 0.76 : 0.82));
+  // Sol o Luna creciente con arco dinámico (Timelapse 24h) y halo Bayer fino
+  vec2 sunPos = vec2(uRes.x * uSunPos.x, uRes.y * uSunPos.y);
   float sd = length(px - sunPos);
   float sunR = uRes.y * (uSkyMode == 1 ? 0.062 : 0.044);
   if (uSkyMode == 2) {
@@ -1612,7 +1677,7 @@ export class WebGLVoxelEngine {
       'uColorTex', 'uNormalTex', 'uMetaTex', 'uReflTex', 'uRes', 'uTime',
       'uBgTop', 'uBgMid', 'uBgBottom', 'uCloudLight', 'uCloudShade', 'uSunGlow',
       'uSkyMode', 'uOutlineMul', 'uRimColor', 'uRimStrength',
-      'uBloomStrength', 'uWeather', 'uNightFactor', 'uCRT', 'uMistAmount', 'uMistColor',
+      'uBloomStrength', 'uWeather', 'uNightFactor', 'uCRT', 'uMistAmount', 'uMistColor', 'uSunPos',
     ]);
 
     this.emptyVAO = gl.createVertexArray();
@@ -1802,7 +1867,7 @@ export class WebGLVoxelEngine {
   /**
    * Renderiza el mundo completo (tiles estáticos con offset + malla dinámica animada + reflejos planares + luces + cielo + post).
    */
-  render({ camera, theme, weather = 'clear', time = 0, staticDraws = [], dynamicBuilder = null, extraLights = [], waterLevel = 0.18, mistBoost = 0 }) {
+  render({ camera, theme, weather = 'clear', time = 0, staticDraws = [], dynamicBuilder = null, extraLights = [], waterLevel = 0.18, mistBoost = 0, shadowExtent = 30 }) {
     const gl = this.gl;
     const aspect = this.w / this.h;
     const halfH = camera.orthoHalfH ?? 14.0;
@@ -1828,7 +1893,7 @@ export class WebGLVoxelEngine {
     const sunDir = [sd[0] / sLen, sd[1] / sLen, sd[2] / sLen];
     const lightEye = [sunDir[0] * 55, sunDir[1] * 55, sunDir[2] * 55];
     const lightView = mat4LookAt(lightEye, [0, 0, 0], [0, 0, 1]);
-    const lightProj = mat4Ortho(-30, 30, -30, 30, 4, 120);
+    const lightProj = mat4Ortho(-shadowExtent, shadowExtent, -shadowExtent, shadowExtent, 4, 130);
     const lightVP = mat4Mul(lightProj, lightView);
 
     // Subir geometría dinámica de actores/tráfico del frame actual
@@ -2007,6 +2072,8 @@ export class WebGLVoxelEngine {
       : weather === 'snow' ? [216, 228, 244]
       : theme.bgBottom;
     gl.uniform3f(this.uPost.uMistColor, mistRGB[0] / 255, mistRGB[1] / 255, mistRGB[2] / 255);
+    const sp = theme.sunScreenPos || [0.15, theme.skyMode === 'sunset' ? 0.76 : 0.82];
+    gl.uniform2f(this.uPost.uSunPos, sp[0], sp[1]);
 
     gl.bindVertexArray(this.emptyVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

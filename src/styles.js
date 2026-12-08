@@ -146,3 +146,131 @@ export const STYLES = {
 };
 
 export const STYLE_ORDER = ['sol-agosto', 'hora-dorada', 'noche-verbena', 'crt-ambar'];
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpRGB = (a, b, t) => [
+  Math.round(lerp(a[0], b[0], t)),
+  Math.round(lerp(a[1], b[1], t)),
+  Math.round(lerp(a[2], b[2], t)),
+];
+const lerpVec3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const rgbHex = c => '#' + c.map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
+
+const DAWN_KEY = {
+  ...STYLES['hora-dorada'],
+  bgTop: [76, 86, 148],
+  bgMid: [212, 134, 152],
+  bgBottom: [252, 206, 166],
+  cloudLight: [255, 218, 192],
+  cloudShade: [148, 108, 146],
+  sunGlow: [255, 224, 170],
+  ambient: 0.56,
+  diffuse: 0.54,
+  nightFactor: 0.44,
+  lightBoost: 0.90,
+  emissiveGlow: 0.96,
+  bloomStrength: 0.72,
+};
+
+const DUSK_KEY = {
+  ...STYLES['hora-dorada'],
+  bgTop: [34, 38, 84],
+  bgMid: [112, 68, 118],
+  bgBottom: [204, 108, 98],
+  cloudLight: [192, 116, 128],
+  cloudShade: [68, 48, 92],
+  sunGlow: [255, 174, 106],
+  ambient: 0.46,
+  diffuse: 0.50,
+  nightFactor: 0.76,
+  lightBoost: 1.24,
+  emissiveGlow: 1.10,
+  bloomStrength: 0.90,
+  shadowStrength: 0.68,
+};
+
+const TOD_KEYS = [
+  { h: 0.0,  st: STYLES['noche-verbena'] },
+  { h: 5.2,  st: STYLES['noche-verbena'] },
+  { h: 6.8,  st: DAWN_KEY },
+  { h: 9.5,  st: STYLES['sol-agosto'] },
+  { h: 15.2, st: STYLES['sol-agosto'] },
+  { h: 18.6, st: STYLES['hora-dorada'] },
+  { h: 20.4, st: DUSK_KEY },
+  { h: 22.0, st: STYLES['noche-verbena'] },
+  { h: 24.0, st: STYLES['noche-verbena'] },
+];
+
+/**
+ * Interpola una atmósfera completa para cualquier hora continua del día (0.0 – 24.0 h)
+ * moviendo el sol en arco real 3D y encendiendo progresivamente farolas, ventanas y estrellas.
+ */
+export function sampleTimeOfDay(rawHour) {
+  const hour = ((rawHour % 24) + 24) % 24;
+  let k0 = TOD_KEYS[0], k1 = TOD_KEYS[1];
+  for (let i = 0; i < TOD_KEYS.length - 1; i++) {
+    if (hour >= TOD_KEYS[i].h && hour <= TOD_KEYS[i + 1].h) {
+      k0 = TOD_KEYS[i];
+      k1 = TOD_KEYS[i + 1];
+      break;
+    }
+  }
+  const u = (k1.h === k0.h) ? 0 : (hour - k0.h) / (k1.h - k0.h);
+  const t = u * u * (3 - 2 * u);
+  const a = k0.st, b = k1.st;
+
+  // Arco solar continuo (amanecer 6:00 -> cenit 13:00 -> atardecer 20:00 -> arco lunar nocturno)
+  const isDayArc = hour >= 5.5 && hour <= 20.5;
+  let sunDir;
+  let sunScreenPos;
+  if (isDayArc) {
+    const p = (hour - 5.5) / 15.0; // 0 amanecer -> 0.5 mediodía -> 1 atardecer
+    const az = lerp(0.85, -2.25, p);
+    const el = Math.sin(p * Math.PI) * 0.88 + 0.28;
+    sunDir = [Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el)];
+    sunScreenPos = [lerp(0.84, 0.14, p), 0.56 + Math.sin(p * Math.PI) * 0.30];
+  } else {
+    const np = hour > 20.5 ? (hour - 20.5) / 9.0 : (hour + 3.5) / 9.0;
+    sunDir = [-0.44 + Math.sin(np * Math.PI) * 0.25, -0.34, 0.80];
+    sunScreenPos = [lerp(0.82, 0.16, np), 0.64 + Math.sin(np * Math.PI) * 0.20];
+  }
+
+  const nightFactor = lerp(a.nightFactor, b.nightFactor, t);
+  const bgTop = lerpRGB(a.bgTop, b.bgTop, t);
+  const bgMid = lerpRGB(a.bgMid, b.bgMid, t);
+  const bgBottom = lerpRGB(a.bgBottom, b.bgBottom, t);
+
+  return {
+    id: 'timelapse',
+    name: `Hora ${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}`,
+    short: '24h',
+    pageBg: rgbHex(bgTop),
+    bgTop,
+    bgMid,
+    bgBottom,
+    cloudLight: lerpRGB(a.cloudLight, b.cloudLight, t),
+    cloudShade: lerpRGB(a.cloudShade, b.cloudShade, t),
+    sunGlow: lerpRGB(a.sunGlow, b.sunGlow, t),
+    skyMode: nightFactor > 0.68 ? 'night' : nightFactor > 0.22 ? 'sunset' : 'day',
+    sunDir,
+    sunScreenPos,
+    ambient: lerp(a.ambient, b.ambient, t),
+    diffuse: lerp(a.diffuse, b.diffuse, t),
+    shadowTint: lerpRGB(a.shadowTint, b.shadowTint, t),
+    shadowShift: lerp(a.shadowShift, b.shadowShift, t),
+    highlightTint: lerpRGB(a.highlightTint, b.highlightTint, t),
+    highlightShift: lerp(a.highlightShift, b.highlightShift, t),
+    rimColor: lerpRGB(a.rimColor, b.rimColor, t),
+    rimStrength: lerp(a.rimStrength, b.rimStrength, t),
+    outlineMul: lerpVec3(a.outlineMul, b.outlineMul, t),
+    castShadowMul: lerpVec3(a.castShadowMul, b.castShadowMul, t),
+    shadowStrength: lerp(a.shadowStrength, b.shadowStrength, t),
+    lightBoost: lerp(a.lightBoost, b.lightBoost, t),
+    emissiveGlow: lerp(a.emissiveGlow, b.emissiveGlow, t),
+    bloomStrength: lerp(a.bloomStrength, b.bloomStrength, t),
+    nightFactor,
+    stars: nightFactor > 0.55,
+    scanlines: false,
+    monoRamp: null,
+  };
+}
