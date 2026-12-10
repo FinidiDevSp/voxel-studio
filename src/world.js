@@ -1,7 +1,7 @@
 /**
- * Voxel Studio v4.0 — Orquestador de Ciudades Modulares (8 Ciudades 3×3 + Mega España 4×4 + Timelapse 24h)
- * - Caché GPU de las 72 piezas (8 ciudades × 9 tiles) para cambio instantáneo y mezclas 3×3 / 4×4
- * - Timelapse continuo 24h con arco solar 3D real, reflejos planares en agua, olas, estelas y fuegos
+ * Voxel Studio v5.0 — Orquestador de Ciudades Modulares (10 Ciudades · 90 Tiles · Mapa · Dron 3D)
+ * - Caché GPU de las 90 piezas (10 ciudades × 9 tiles) para cambio instantáneo y mezclas 3×3 / 4×4
+ * - Cámara isométrica ortográfica clásica + Modo Dron en perspectiva 3D real con reflejos planares en agua
  */
 
 import { VoxelMeshBuilder, WebGLVoxelEngine } from './webgl-voxel.js';
@@ -58,9 +58,9 @@ export class ModularCityWorld {
     this.camTarget = [0, 0, 1.35];
     this.camHalfH = 17.6;
     this.camPitch = 0.60;
-    this.lastCamera = { yaw: Math.PI * 0.25, pitch: 0.60, target: [0, 0, 1.35], orthoHalfH: 17.6 };
+    this.lastCamera = { yaw: Math.PI * 0.25, pitch: 0.60, target: [0, 0, 1.35], orthoHalfH: 17.6, perspective: false };
 
-    this.loadCity('sansebastian');
+    this.loadCity('zaragoza');
   }
 
   _getOrBuildCity(cityId) {
@@ -147,8 +147,10 @@ export class ModularCityWorld {
     const count = this.mixGridSize * this.mixGridSize;
     const picked = [];
     const used = new Set();
-    // Garantiza representación de las 8 ciudades
-    for (const c of CITY_LIST) {
+    // Garantiza representación de las 10 ciudades (en 3×3 toma 9 distintas, en 4×4 las 10 + 6 extras)
+    const shuffledCities = CITY_LIST.slice().sort(() => Math.random() - 0.5);
+    for (const c of shuffledCities) {
+      if (picked.length >= count) break;
       const t = c.tiles[(Math.random() * c.tiles.length) | 0];
       const key = `${c.id}:${t.id}`;
       picked.push(key);
@@ -322,126 +324,150 @@ export class ModularCityWorld {
   }
 
   /**
-   * REEL v4.0 (30,0 s): San Sebastián 3×3 (Olas + Timelapse 24h) + Toledo 3×3 (Pitch cine) + Mega España 4×4 (16 tiles!)
+   * REEL v5.0 (30,0 s): Mapa de España (10 ciudades) + Santiago 3×3 + Zaragoza 3×3 + Modo Dron 3D Real!
    */
   getReelState(reelTime) {
     const t = reelTime % REEL_DURATION;
     const baseYaw = Math.PI * 0.25;
 
-    /* ==================== ACTO 1: SAN SEBASTIÁN 3×3 (0.0 – 13.0 s) ==================== */
-    if (t < 1.1) {
-      const u = smoothstep(t / 1.1);
+    /* ==================== ACTO 0: MAPA DE ESPAÑA INTERACTIVO (0.0 – 2.7 s) ==================== */
+    if (t < 2.7) {
+      const mapProgress = clamp(t / 1.85, 0, 1);
+      const activePin = t > 2.15 ? 'santiago' : (t > 1.75 ? 'zaragoza' : null);
       return {
-        cityId: 'sansebastian', assemble: 0.0, gap: 0.0, styleId: 'sol-agosto', todHour: 11.5, weather: 'clear', fireworks: false,
-        target: [0.0, 0.4, 1.5], halfH: lerp(6.9, 7.6, u), yaw: baseYaw - 0.06 + u * 0.06, pitch: 0.56,
+        mapIntro: true,
+        mapProgress,
+        mapActiveCity: activePin,
+        cityId: 'santiago', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', todHour: 17.4, weather: 'clear', fireworks: false,
+        target: [0, 0, 1.8], halfH: 7.4, yaw: baseYaw, pitch: 0.56, perspective: false,
         caption: null, endCard: false,
-      };
-    }
-    if (t < 4.3) {
-      const u = (t - 1.1) / 3.2;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'sansebastian', assemble: clamp(u * 1.06, 0, 1), gap: 0.0, styleId: 'sol-agosto', todHour: lerp(11.5, 13.0, eu), weather: 'clear', fireworks: false,
-        target: [0, lerp(0.4, 0.0, eu), lerp(1.5, 1.35, eu)], halfH: lerp(7.6, 17.6, eu),
-        yaw: baseYaw + Math.sin(eu * Math.PI) * 0.07, pitch: lerp(0.56, 0.59, eu),
-        caption: null, endCard: false,
-      };
-    }
-    if (t < 7.6) {
-      const u = (t - 4.3) / 3.3;
-      const eu = smoothstep(u);
-      return {
-        cityId: 'sansebastian', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', todHour: lerp(13.0, 15.2, eu), weather: 'clear', fireworks: false,
-        target: [lerp(-10.0, 10.2, eu), lerp(10.0, 9.8, eu), 1.4], halfH: lerp(8.4, 7.8, Math.sin(eu * Math.PI)),
-        yaw: baseYaw - 0.10 + eu * 0.22, pitch: 0.50,
-        caption: 'SAN SEBASTIÁN 3×3 · BREAKING WAVES, SURFERS & LA CONCHA', endCard: false,
-      };
-    }
-    if (t < 13.0) {
-      // TIMELAPSE 24H CONTINUO en San Sebastián: 14:30 -> 23:00 (sombras girando + atardecer + luces Kursaal!)
-      const u = (t - 7.6) / 5.4;
-      const eu = smoothstep(u);
-      const hr = lerp(14.5, 22.8, eu);
-      const hh = String(Math.floor(hr)).padStart(2, '0');
-      const mm = String(Math.floor((hr % 1) * 60)).padStart(2, '0');
-      return {
-        cityId: 'sansebastian', assemble: 1.0, gap: 0.0, styleId: 'timelapse', todHour: hr, weather: 'clear', fireworks: false,
-        target: [0, 0.2, 1.4], halfH: lerp(16.8, 17.8, eu),
-        yaw: baseYaw - 0.06 + eu * 0.34, pitch: lerp(0.56, 0.60, eu),
-        caption: `24H TIMELAPSE (${hh}:${mm}) · LIVE SUN, SHADOWS & LIGHTS`, endCard: false,
       };
     }
 
-    /* ==================== ACTO 2: TOLEDO 3×3 (13.0 – 23.6 s) ==================== */
-    if (t < 14.1) {
-      const u = smoothstep((t - 13.0) / 1.1);
+    /* ==================== ACTO 1: SANTIAGO DE COMPOSTELA 3×3 (2.7 – 11.4 s) ==================== */
+    if (t < 3.8) {
+      const u = smoothstep((t - 2.7) / 1.1);
       return {
-        cityId: 'toledo', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', todHour: 18.2, weather: 'clear', fireworks: false,
-        target: [0, 0, 3.0], halfH: lerp(7.1, 7.8, u), yaw: baseYaw + 0.06 - u * 0.06, pitch: 0.56,
+        cityId: 'santiago', assemble: 0.0, gap: 0.0, styleId: 'sol-agosto', todHour: 15.8, weather: 'clear', fireworks: false,
+        target: [0.0, 0.2, 2.2], halfH: lerp(6.9, 7.6, u), yaw: baseYaw - 0.08 + u * 0.08, pitch: 0.54, perspective: false,
+        caption: 'SANTIAGO DE COMPOSTELA · HIGH-DETAIL OBRADOIRO', endCard: false,
+      };
+    }
+    if (t < 6.7) {
+      const u = (t - 3.8) / 2.9;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'santiago', assemble: clamp(u * 1.08, 0, 1), gap: 0.0, styleId: 'sol-agosto', todHour: lerp(15.8, 17.2, eu), weather: 'clear', fireworks: false,
+        target: [0, lerp(0.2, 0.0, eu), lerp(2.2, 1.45, eu)], halfH: lerp(7.6, 17.6, eu),
+        yaw: baseYaw + Math.sin(eu * Math.PI) * 0.07, pitch: lerp(0.54, 0.58, eu), perspective: false,
         caption: null, endCard: false,
       };
     }
-    if (t < 17.3) {
-      const u = (t - 14.1) / 3.2;
+    if (t < 9.1) {
+      const u = (t - 6.7) / 2.4;
       const eu = smoothstep(u);
       return {
-        cityId: 'toledo', assemble: clamp(u * 1.06, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: 18.4, weather: 'clear', fireworks: false,
-        target: [0, 0, lerp(3.0, 1.7, eu)], halfH: lerp(7.8, 18.0, eu),
-        yaw: baseYaw - Math.sin(eu * Math.PI) * 0.07, pitch: lerp(0.56, 0.59, eu),
-        caption: null, endCard: false,
+        cityId: 'santiago', assemble: 1.0, gap: 0.0, styleId: 'hora-dorada', todHour: lerp(17.2, 18.4, eu), weather: 'clear', fireworks: false,
+        target: [lerp(-6.5, 8.2, eu), lerp(1.5, -5.2, eu), 1.8], halfH: lerp(8.4, 7.8, Math.sin(eu * Math.PI)),
+        yaw: baseYaw - 0.08 + eu * 0.20, pitch: 0.48, perspective: false,
+        caption: 'CAMINO PILGRIMS · STAIRCASES · MERCADO DE ABASTOS', endCard: false,
       };
     }
-    if (t < 20.5) {
-      // Ángulo cinematográfico bajo (pitch libre!) recorriendo los puentes medievales sobre el Río Tajo
-      const u = (t - 17.3) / 3.2;
+    if (t < 11.4) {
+      const u = (t - 9.1) / 2.3;
       const eu = smoothstep(u);
       return {
-        cityId: 'toledo', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', todHour: 15.6, weather: 'clear', fireworks: false,
-        target: [lerp(-10.2, 10.2, eu), lerp(9.8, 9.6, eu), 1.6], halfH: lerp(8.6, 8.0, Math.sin(eu * Math.PI)),
-        yaw: baseYaw - 0.10 + eu * 0.22, pitch: 0.45,
-        caption: 'TOLEDO 3×3 · ALCÁZAR, CATHEDRAL & TAGUS BRIDGES', endCard: false,
-      };
-    }
-    if (t < 23.6) {
-      const u = (t - 20.5) / 3.1;
-      const eu = smoothstep(u);
-      const hr = lerp(18.6, 22.8, eu);
-      return {
-        cityId: 'toledo', assemble: 1.0, gap: 0.0, styleId: 'timelapse', todHour: hr, weather: 'clear', fireworks: false,
-        target: [0, 0.2, 1.7], halfH: lerp(17.2, 18.0, eu),
-        yaw: baseYaw + 0.08 - eu * 0.30, pitch: lerp(0.48, 0.58, eu),
-        caption: 'MEDIEVAL TOLEDO · DUSK TO NIGHT REFLECTIONS', endCard: false,
+        cityId: 'santiago', assemble: 1.0, gap: 0.0, styleId: 'timelapse', todHour: lerp(18.6, 21.6, eu), weather: 'rain', fireworks: false,
+        target: [0.0, 0.4, 1.6], halfH: lerp(16.6, 17.6, eu),
+        yaw: baseYaw + 0.08 - eu * 0.22, pitch: 0.56, perspective: false,
+        caption: 'SANTIAGO UNDER GALICIAN RAIN · UMBRELLAS & GRANITE', endCard: false,
       };
     }
 
-    /* ==================== ACTO 3: MEGA ESPAÑA 4×4 (23.6 – 30.0 s) ==================== */
-    if (t < 27.8) {
-      const u = (t - 23.6) / 4.2;
+    /* ==================== ACTO 2: ZARAGOZA 3×3 (11.4 – 20.6 s) ==================== */
+    if (t < 12.5) {
+      const u = smoothstep((t - 11.4) / 1.1);
+      return {
+        cityId: 'zaragoza', assemble: 0.0, gap: 0.0, styleId: 'hora-dorada', todHour: 17.6, weather: 'clear', fireworks: false,
+        target: [0, 0.2, 2.5], halfH: lerp(7.0, 7.7, u), yaw: baseYaw + 0.06 - u * 0.06, pitch: 0.54, perspective: false,
+        caption: 'ZARAGOZA · BASÍLICA DEL PILAR (4 TOWERS & 11 DOMES)', endCard: false,
+      };
+    }
+    if (t < 15.4) {
+      const u = (t - 12.5) / 2.9;
       const eu = smoothstep(u);
-      const hr = lerp(18.2, 22.4, smoothstep((u - 0.35) / 0.65));
+      return {
+        cityId: 'zaragoza', assemble: clamp(u * 1.08, 0, 1), gap: 0.0, styleId: 'hora-dorada', todHour: 17.8, weather: 'clear', fireworks: false,
+        target: [0, lerp(0.2, 0.0, eu), lerp(2.5, 1.5, eu)], halfH: lerp(7.7, 17.8, eu),
+        yaw: baseYaw - Math.sin(eu * Math.PI) * 0.07, pitch: lerp(0.54, 0.58, eu), perspective: false,
+        caption: null, endCard: false,
+      };
+    }
+    if (t < 18.0) {
+      const u = (t - 15.4) / 2.6;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'zaragoza', assemble: 1.0, gap: 0.0, styleId: 'sol-agosto', todHour: 16.2, weather: 'clear', fireworks: false,
+        target: [lerp(-10.5, 10.5, eu), lerp(10.2, 9.8, eu), 1.6], halfH: lerp(8.4, 7.9, Math.sin(eu * Math.PI)),
+        yaw: baseYaw - 0.10 + eu * 0.22, pitch: 0.46, perspective: false,
+        caption: 'RÍO EBRO · PUENTE DE PIEDRA · TORRE DEL AGUA', endCard: false,
+      };
+    }
+    if (t < 20.6) {
+      const u = (t - 18.0) / 2.6;
+      const eu = smoothstep(u);
+      const hr = lerp(18.4, 22.8, eu);
+      return {
+        cityId: 'zaragoza', assemble: 1.0, gap: 0.0, styleId: 'timelapse', todHour: hr, weather: 'clear', fireworks: false,
+        target: [0.0, 1.5, 1.8], halfH: lerp(17.0, 17.8, eu),
+        yaw: baseYaw + 0.08 - eu * 0.24, pitch: 0.56, perspective: false,
+        caption: 'EL PILAR & EBRO · REAL-TIME 3D WATER REFLECTIONS', endCard: false,
+      };
+    }
+
+    /* ==================== ACTO 3: MODO DRON 3D REAL (20.6 – 27.6 s) ==================== */
+    if (t < 24.4) {
+      // Vuelo rasante en PERSPECTIVA 3D REAL sobre Puente de Piedra y las 4 torres iluminadas del Pilar!
+      const u = (t - 20.6) / 3.8;
+      const eu = smoothstep(u);
+      return {
+        cityId: 'zaragoza', assemble: 1.0, gap: 0.0, styleId: 'timelapse', todHour: lerp(22.2, 19.2, eu), weather: 'clear', fireworks: false,
+        target: [lerp(-2.5, 1.5, eu), lerp(4.8, 1.2, eu), 2.4],
+        halfH: 15.0,
+        perspective: true, fov: 46 * Math.PI / 180, dist: lerp(23.5, 17.5, Math.sin(eu * Math.PI)),
+        yaw: baseYaw - 0.22 + eu * 0.72, pitch: lerp(0.30, 0.24, Math.sin(eu * Math.PI)),
+        caption: 'DRONE MODE · REAL 3D PERSPECTIVE BETWEEN TOWERS', endCard: false,
+      };
+    }
+    if (t < 27.6) {
+      // Vuelo Dron 3D sobre Mega España 4×4 (las 10 ciudades reunidas + fuegos artificiales 3D!)
+      const u = (t - 24.4) / 3.2;
+      const eu = smoothstep(u);
       return {
         cityId: 'mix', isMega4: true,
         mixKeys: MIX_PRESETS.mega16.slots, mixPrevKeys: MIX_PRESETS.mega16.slots, mixSwaps: new Array(16).fill(1.0),
-        plaqueText: 'MEGA ESPAÑA 4×4 · 8 CIUDADES',
-        assemble: clamp(u * 1.85, 0, 1), gap: 0.0, styleId: 'timelapse', todHour: hr, weather: 'clear', fireworks: u > 0.58,
-        target: [0, 0, 1.8], halfH: lerp(18.5, 23.4, eu),
-        yaw: baseYaw - 0.10 + eu * 0.38, pitch: 0.58,
-        caption: 'MEGA ESPAÑA 4×4 · 8 CITIES · 72 MODULAR TILES', endCard: false,
+        plaqueText: 'MEGA ESPAÑA 4×4 · 10 CIUDADES',
+        assemble: 1.0, gap: 0.0, styleId: 'noche-verbena', todHour: 22.6, weather: 'clear', fireworks: true,
+        target: [0, 0, 2.2], halfH: 23.0,
+        perspective: true, fov: 46 * Math.PI / 180, dist: lerp(34.0, 27.5, eu),
+        yaw: baseYaw - 0.14 + eu * 0.56, pitch: lerp(0.36, 0.30, eu),
+        caption: 'MEGA ESPAÑA 4×4 · 10 CITIES · 90 MODULAR TILES', endCard: false,
       };
     }
 
-    const u = (t - 27.8) / 2.2;
+    /* ==================== END CARD v5.0 (27.6 – 30.0 s) ==================== */
+    const u = (t - 27.6) / 2.4;
     const eu = smoothstep(u);
     return {
       cityId: 'mix', isMega4: true,
       mixKeys: MIX_PRESETS.mega16.slots, mixPrevKeys: MIX_PRESETS.mega16.slots, mixSwaps: new Array(16).fill(1.0),
-      plaqueText: 'MEGA ESPAÑA 4×4 · 8 CIUDADES',
+      plaqueText: 'MEGA ESPAÑA 4×4 · 10 CIUDADES',
       assemble: 1.0, gap: lerp(0.0, 2.2, eu), styleId: 'hora-dorada', todHour: 18.5, weather: 'clear', fireworks: false,
       target: [0, 0, 1.8], halfH: lerp(23.4, 25.0, eu),
-      yaw: baseYaw + 0.28 * (1 - eu), pitch: 0.58,
-      caption: null, endCard: t >= 28.1,
-      endTitle: 'VOXEL STUDIO 4.0 · DONOSTIA + TOLEDO',
-      endSub: '8 CITIES · 24H TIMELAPSE · MEGA 4×4 · PURE WEBGL2',
+      yaw: baseYaw + 0.32 * (1 - eu), pitch: 0.58, perspective: false,
+      caption: null, endCard: t >= 27.9,
+      endTitle: 'VOXEL STUDIO 5.0 · 10 CITIES OF SPAIN',
+      endSub: 'SPAIN MAP · DRONE 3D · SANTIAGO + ZARAGOZA · MIT',
     };
   }
 
@@ -572,6 +598,7 @@ export class ModularCityWorld {
     todHour = null,
     weather = 'clear',
     fireworks = false,
+    drone = false,
     yawOffset = 0,
     pitchOffset = 0,
     orbit = false,
@@ -588,8 +615,13 @@ export class ModularCityWorld {
     let gap = this.explodeGap;
     let target = this.camTarget;
     let halfH = this.camHalfH;
+    let perspective = !!drone;
+    let fov = 44 * Math.PI / 180;
+    let dist = clamp(halfH * 1.38, 10.5, 52.0);
     let yaw = Math.PI * 0.25 + yawOffset + (orbit ? time * 0.34 : (demo ? Math.sin(time * 0.42) * 0.07 : 0));
-    let pitch = clamp(this.camPitch + pitchOffset, 0.30, 1.04);
+    let pitch = perspective
+      ? clamp(0.32 + pitchOffset, 0.14, 0.90)
+      : clamp(this.camPitch + pitchOffset, 0.28, 1.04);
     let reelMeta = null;
     let mixKeys = this.mixKeys;
     let mixPrevKeys = this.mixPrevKeys;
@@ -617,6 +649,9 @@ export class ModularCityWorld {
       halfH = reelMeta.halfH;
       yaw = reelMeta.yaw;
       pitch = reelMeta.pitch;
+      perspective = !!reelMeta.perspective;
+      if (reelMeta.fov) fov = reelMeta.fov;
+      if (reelMeta.dist) dist = reelMeta.dist;
     } else if (mode === 'mix-reel') {
       reelMeta = this.getMixReelState(reelTime);
       isMix = true;
@@ -634,6 +669,7 @@ export class ModularCityWorld {
       halfH = reelMeta.halfH;
       yaw = reelMeta.yaw;
       pitch = reelMeta.pitch;
+      perspective = false;
     }
 
     const theme = (activeTodHour !== null && activeStyleId !== 'crt-ambar')
@@ -687,8 +723,8 @@ export class ModularCityWorld {
       ], Math.max(0.85, theme.nightFactor));
     }
 
-    const camObj = { yaw, pitch, target, orthoHalfH: halfH };
-    this.lastCamera = { yaw, pitch, target: target.slice(), orthoHalfH: halfH };
+    const camObj = { yaw, pitch, target, orthoHalfH: halfH, perspective, fov, dist };
+    this.lastCamera = { yaw, pitch, target: target.slice(), orthoHalfH: halfH, perspective, fov, dist };
 
     this.engine.render({
       camera: camObj,

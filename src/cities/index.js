@@ -1,6 +1,7 @@
 /**
- * Registro central de Ciudades de España modulares (8 Ciudades · 72 Tiles)
- * + Presets "Mezcla tu España" 3×3 y "Mega España" 4×4 para Voxel Studio v4.0.
+ * Registro central de Ciudades de España modulares (10 Ciudades · 90 Tiles)
+ * + Metadatos geográficos para el Mapa de España interactivo
+ * + Presets "Mezcla tu España" 3×3 y "Mega España" 4×4 para Voxel Studio v5.0.
  */
 
 import { MADRID_CITY } from './madrid.js';
@@ -11,6 +12,8 @@ import { VALENCIA_CITY } from './valencia.js';
 import { GRANADA_CITY } from './granada.js';
 import { SANSEBASTIAN_CITY } from './sansebastian.js';
 import { TOLEDO_CITY } from './toledo.js';
+import { SANTIAGO_CITY } from './santiago.js';
+import { ZARAGOZA_CITY } from './zaragoza.js';
 
 export const CITY_LIST = [
   MADRID_CITY,
@@ -21,10 +24,26 @@ export const CITY_LIST = [
   GRANADA_CITY,
   SANSEBASTIAN_CITY,
   TOLEDO_CITY,
+  SANTIAGO_CITY,
+  ZARAGOZA_CITY,
 ];
 export const CITY_MAP = Object.fromEntries(CITY_LIST.map(c => [c.id, c]));
 
-// Catálogo plano de las 72 piezas modulares (8 ciudades × 9 tiles)
+// Metadatos geográficos y etiquetas para el Mapa de España interactivo (10 ciudades)
+export const CITY_GEO = {
+  santiago:     { lat: 42.88, lon: -8.54, region: 'Galicia',            tagline: 'Catedral · Obradoiro · Camino',    isNew: true,  labelDir: [-1, -1] },
+  bilbao:       { lat: 43.26, lon: -2.93, region: 'País Vasco',         tagline: 'Guggenheim · Ría · Colgante',      isNew: false, labelDir: [-1, -1] },
+  sansebastian: { lat: 43.32, lon: -1.98, region: 'País Vasco',         tagline: 'La Concha · Kursaal · Olas',       isNew: false, labelDir: [ 1, -1] },
+  zaragoza:     { lat: 41.65, lon: -0.88, region: 'Aragón',             tagline: 'El Pilar · Ebro · Aljafería',      isNew: true,  labelDir: [ 0, -1] },
+  barcelona:    { lat: 41.38, lon:  2.17, region: 'Cataluña',           tagline: 'Sagrada Familia · Port Vell',      isNew: false, labelDir: [ 1,  0] },
+  madrid:       { lat: 40.42, lon: -3.70, region: 'Comunidad de Madrid',tagline: 'Sol · Cibeles · Retiro',           isNew: false, labelDir: [-1, -1] },
+  toledo:       { lat: 39.86, lon: -4.02, region: 'Castilla-La Mancha', tagline: 'Alcázar · Catedral · Río Tajo',    isNew: false, labelDir: [-1,  1] },
+  valencia:     { lat: 39.47, lon: -0.38, region: 'C. Valenciana',      tagline: 'Hemisfèric · Fallas · Albufera',   isNew: false, labelDir: [ 1,  0] },
+  sevilla:      { lat: 37.39, lon: -5.99, region: 'Andalucía',          tagline: 'Giralda · Plaza España · Río',     isNew: false, labelDir: [-1,  0] },
+  granada:      { lat: 37.18, lon: -3.60, region: 'Andalucía',          tagline: 'Alhambra · Sierra Nevada · Darro', isNew: false, labelDir: [ 1,  1] },
+};
+
+// Catálogo plano de las 90 piezas modulares (10 ciudades × 9 tiles)
 export const ALL_TILES = CITY_LIST.flatMap(city =>
   city.tiles.map(t => ({
     key: `${city.id}:${t.id}`,
@@ -76,14 +95,14 @@ export const MIX_PRESETS = {
     name: 'España Icónica',
     grid: 3,
     slots: [
-      'granada:alhambra',
-      'granada:sierra-mulhacen',
+      'zaragoza:el-pilar',
+      'santiago:obradoiro',
       'barcelona:sagrada-familia',
       'sevilla:giralda',
+      'granada:alhambra',
       'toledo:alcazar-toledo',
-      'sevilla:plaza-espana',
       'bilbao:guggenheim',
-      'valencia:hemisferic',
+      'zaragoza:puente-piedra',
       'sansebastian:la-concha',
     ],
   },
@@ -93,13 +112,13 @@ export const MIX_PRESETS = {
     grid: 3,
     slots: [
       'valencia:hemisferic',
-      'madrid:retiro',
-      'granada:generalife',
+      'zaragoza:el-pilar',
+      'santiago:colegiata-sar',
       'sansebastian:la-concha',
       'bilbao:guggenheim',
       'toledo:puente-san-martin',
-      'sansebastian:peine-igueldo',
-      'valencia:albufera',
+      'zaragoza:torre-agua',
+      'zaragoza:puente-piedra',
       'sansebastian:kursaal-zurriola',
     ],
   },
@@ -108,7 +127,7 @@ export const MIX_PRESETS = {
     name: 'Norte y Sur',
     grid: 3,
     slots: [
-      'toledo:alcazar-toledo',
+      'santiago:obradoiro',
       'granada:sierra-veleta',
       'sansebastian:buen-pastor',
       'madrid:alcala-cibeles',
@@ -124,24 +143,24 @@ export const MIX_PRESETS = {
     name: 'Mega España 4×4',
     grid: 4,
     slots: [
-      // 4 centrales: C1..C4
+      // 4 centrales: C1..C4 (incluyendo Santiago + Zaragoza + Alhambra + Sagrada!)
+      'santiago:obradoiro',
+      'zaragoza:el-pilar',
       'granada:alhambra',
-      'toledo:alcazar-toledo',
-      'sevilla:plaza-espana',
-      'valencia:hemisferic',
-      // Anillo exterior (12): F1C1..F4C4
-      'granada:sierra-mulhacen',
       'barcelona:sagrada-familia',
+      // Anillo exterior (12): representa las 10 ciudades de España!
+      'granada:sierra-mulhacen',
+      'toledo:alcazar-toledo',
       'sevilla:giralda',
       'sansebastian:buen-pastor',
       'madrid:torres-kio',
-      'valencia:miguelete',
+      'valencia:hemisferic',
       'madrid:alcala-cibeles',
       'bilbao:guggenheim',
-      'sansebastian:peine-igueldo',
-      'toledo:puente-san-martin',
+      'santiago:mercado-abastos',
+      'zaragoza:torre-agua',
+      'zaragoza:puente-piedra',
       'sansebastian:la-concha',
-      'sansebastian:kursaal-zurriola',
     ],
   },
 };

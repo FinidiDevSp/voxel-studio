@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Voxel Studio 4.0 · 8 Ciudades de España, Timelapse 24h &amp; Mega España 4×4</title>
+<title>Voxel Studio 5.0 · 10 Ciudades de España, Mapa Interactivo &amp; Modo Dron 3D</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%2312141c'/><rect x='3' y='3' width='10' height='10' fill='%23e8be58'/></svg>">
 <style>
   :root {
@@ -38,8 +38,10 @@
     transition: background .25s ease;
   }
 
-  body.clean #bar, body.clean .cell-badge, body.clean #city-hud, body.clean #mix-panel { display: none !important; }
+  body.clean #bar, body.clean .cell-badge, body.clean #city-hud, body.clean #mix-panel, body.clean #map-actions { display: none !important; }
   body.clean #stage { height: 100vh; padding: 0; }
+  body.clean #map-overlay { padding: 0; }
+  body.clean #map-frame { width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); border: 0; }
 
   #bar {
     height: 44px;
@@ -97,6 +99,8 @@
     cursor: pointer;
     text-decoration: none;
   }
+  #city-select { max-width: 108px; }
+  #tile-select { max-width: 112px; }
   select option { background: #14192b; color: #eef2ff; }
   body[data-theme="light"] select option { background: #faf8f3; color: #1c1b19; }
   .btn:hover, select:hover { border-color: var(--ink); }
@@ -286,27 +290,67 @@
   }
   #mix-panel .btn:hover { border-color: #e8be58; }
   #mix-panel .btn.active { background: #e8be58; color: #12141c; border-color: #e8be58; }
+  .btn.drone-btn { border-color: rgba(123, 227, 255, 0.55); }
+  .btn.drone-btn.active { background: #7be3ff; color: #0c101d; border-color: #7be3ff; font-weight: 800; }
+
+  #map-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 14, 26, 0.90);
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    z-index: 12;
+  }
+  #map-overlay.hidden { display: none; }
+  #map-frame {
+    position: relative;
+    width: min(100%, calc((100vh - 60px) * 16 / 9));
+    aspect-ratio: 16 / 9;
+    border: 2px solid rgba(232, 190, 88, 0.65);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+    overflow: hidden;
+    background: #0d1d34;
+  }
+  #map-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    cursor: pointer;
+  }
+  #map-actions {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    display: flex;
+    gap: 6px;
+    z-index: 2;
+  }
+  #map-actions .btn {
+    background: rgba(12, 16, 28, 0.92);
+    color: #fff4c8;
+    border: 1px solid #e8be58;
+    padding: 4px 8px;
+    font-weight: 700;
+  }
+  #map-actions .btn:hover { background: #e8be58; color: #12141c; }
 </style>
 </head>
 <body>
   <header id="bar">
     <div class="brand">
-      VOXEL STUDIO <span class="ver">v4.0</span>
-      <small>8 Ciudades · 24h · Mega 4×4</small>
+      VOXEL STUDIO <span class="ver">v5.0</span>
+      <small>10 Ciudades · Mapa · Dron 3D</small>
     </div>
     <div class="groups">
-      <div class="grp" title="Ciudades y modos">
-        <button class="btn" data-city="madrid">MAD</button>
-        <button class="btn" data-city="barcelona">BCN</button>
-        <button class="btn" data-city="sevilla">SEV</button>
-        <button class="btn" data-city="bilbao">BIO</button>
-        <button class="btn" data-city="valencia">VLC</button>
-        <button class="btn" data-city="granada">GRX</button>
-        <button class="btn" data-city="sansebastian">DON</button>
-        <button class="btn" data-city="toledo">TOL</button>
+      <div class="grp" title="Mapa de España, 10 ciudades y modos">
+        <button class="btn mix-btn" id="btn-map" title="Abrir Mapa Interactivo de España (10 ciudades)">🗺️ Mapa</button>
+        <select id="city-select" aria-label="Elegir ciudad de España"></select>
         <button class="btn mix-btn" data-view="mix" title="Mezcla tu España (3×3 o Mega 4×4)">MIX</button>
-        <button class="btn" data-view="reel">Reel</button>
-        <button class="btn" data-view="gallery">v1</button>
+        <button class="btn" data-view="reel" title="Reel cinematográfico v5.0 (30 s)">Reel</button>
+        <button class="btn" data-view="gallery" title="Galería clásica v1 (8 dioramas)">v1</button>
       </div>
 
       <div class="grp" id="grp-city" title="Ensamblado modular y monumentos">
@@ -345,7 +389,8 @@
         <button class="btn" data-weather="snow">Nieve</button>
       </div>
 
-      <div class="grp" title="Cámara, audio, fuegos artificiales y exportación 1080p">
+      <div class="grp" title="Cámara, modo Dron 3D, audio, fuegos artificiales y exportación 1080p">
+        <button class="btn drone-btn" id="btn-drone" title="Alternar Modo Dron (perspectiva 3D real entre torres)">Dron 3D</button>
         <button class="btn" id="btn-rot-l" title="Rotar -45°">⟲</button>
         <button class="btn" id="btn-rot-r" title="Rotar +45°">⟳</button>
         <button class="btn" id="btn-orbit" title="Órbita automática">↻</button>
@@ -361,7 +406,17 @@
   </header>
 
   <main id="stage">
-    <section id="grid" class="layout-single" aria-label="Voxel Studio 4.0 — Ciudades de España"></section>
+    <section id="grid" class="layout-single" aria-label="Voxel Studio 5.0 — Ciudades de España"></section>
+    <div id="map-overlay" class="hidden" aria-label="Mapa Interactivo de España">
+      <div id="map-frame">
+        <canvas id="map-canvas" width="960" height="540"></canvas>
+        <div id="map-actions">
+          <button class="btn" id="btn-map-mix3">MIX 3×3</button>
+          <button class="btn" id="btn-map-mix4">Mega 4×4</button>
+          <button class="btn" id="btn-map-close" title="Cerrar mapa">✕</button>
+        </div>
+      </div>
+    </div>
     <aside id="mix-panel" class="hidden" aria-label="Mezcla tu España">
       <div class="mix-head">
         <span>MEZCLA TU ESPAÑA</span>
@@ -381,7 +436,7 @@
         <button class="btn" data-mix-preset="mega16">Mega 4×4</button>
       </div>
     </aside>
-    <div id="city-hud">SAN SEBASTIÁN 3×3 · Arrastra para rotar e inclinar · Rueda para zoom</div>
+    <div id="city-hud">ZARAGOZA 3×3 · Arrastra X/Y · Pulsa Dron 3D o 🗺️ Mapa</div>
   </main>
 
   <script type="module">

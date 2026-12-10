@@ -1,11 +1,12 @@
 /**
- * Voxel Studio v4.0 — Orquestador Multi-Modo (8 Ciudades 3×3 + Mega España 4×4 + Timelapse 24h + Audio)
+ * Voxel Studio v5.0 — Orquestador Multi-Modo (10 Ciudades · Mapa de España · Modo Dron 3D · Mega 4×4)
  */
 
 import { VoxelCanvas } from './raster.js';
 import { ModularCityWorld } from './world.js';
 import { StudioAudio } from './audio.js';
-import { ALL_TILES, CITY_LIST, CITY_MAP, MIX_SLOTS, MIX_SLOTS_4X4 } from './cities/index.js';
+import { ALL_TILES, CITY_GEO, CITY_LIST, CITY_MAP, MIX_SLOTS, MIX_SLOTS_4X4 } from './cities/index.js';
+import { hitTestSpainMap, renderSpainMap } from './spain-map.js';
 import { STYLES, STYLE_ORDER } from './styles.js';
 import * as plazaToros from './scenes/plaza-toros.js';
 import * as patioAndaluz from './scenes/patio-andaluz.js';
@@ -59,13 +60,16 @@ export function mountStudio() {
   const gridEl = document.getElementById('grid');
   const cityHud = document.getElementById('city-hud');
   const mixPanel = document.getElementById('mix-panel');
+  const mapOverlay = document.getElementById('map-overlay');
+  const mapCanvas = document.getElementById('map-canvas');
+  const mapCtx = mapCanvas ? mapCanvas.getContext('2d', { alpha: false }) : null;
   const audio = new StudioAudio();
 
   const validViews = ['city', 'mix', 'reel', 'mix-reel', 'gallery', 'quadA', 'quadB', 'styles', 'hero'];
   const urlHour = params.has('hour') ? parseFloat(params.get('hour')) : null;
   const state = {
     view: validViews.includes(params.get('view')) ? params.get('view') : 'city',
-    cityId: CITY_MAP[params.get('city')] ? params.get('city') : 'sansebastian',
+    cityId: CITY_MAP[params.get('city')] ? params.get('city') : 'zaragoza',
     tileId: params.get('tile') || 'all',
     assemble: ['assembled', 'exploded', 'single'].includes(params.get('assemble')) ? params.get('assemble') : 'assembled',
     sceneId: SCENE_MAP[params.get('scene')] ? params.get('scene') : 'sagrada-familia',
@@ -74,6 +78,9 @@ export function mountStudio() {
     timelapse: params.get('timelapse') === '1',
     weather: ['auto', 'clear', 'rain', 'storm', 'snow'].includes(params.get('weather')) ? params.get('weather') : 'clear',
     fireworks: params.get('fireworks') === '1',
+    drone: params.get('drone') === '1',
+    mapOpen: params.get('view') === 'map' || params.get('map') === '1',
+    hoveredMapCity: null,
     res: params.get('res') === 'retro' ? 'retro' : 'hd',
     demo: params.get('demo') !== '0',
     orbit: params.get('orbit') === '1',
@@ -110,7 +117,7 @@ export function mountStudio() {
     if (state.view === 'mix') {
       const pName = (cityWorld?.mixPresetName || 'SANDBOX').toUpperCase();
       if (cityWorld?.mixGridSize === 4) {
-        return pName.includes('4×4') ? `${pName} · 8 CIUDADES` : `MEGA ESPAÑA 4×4 · ${pName}`;
+        return pName.includes('4×4') ? `${pName} · 10 CIUDADES` : `MEGA ESPAÑA 4×4 · ${pName}`;
       }
       return `MEZCLA TU ESPAÑA 3×3 · ${pName}`;
     }
@@ -118,12 +125,28 @@ export function mountStudio() {
       ? lastCityRender.cityId
       : state.cityId;
     const city = CITY_MAP[activeCityId];
-    if (!city) return 'SAN SEBASTIÁN';
+    if (!city) return 'ZARAGOZA';
     if (state.view === 'city' && state.tileId !== 'all') {
       const tDef = city.tiles.find(t => t.id === state.tileId);
       if (tDef) return `${city.name.toUpperCase()} · ${tDef.title.toUpperCase()}`;
     }
-    return city.name.toUpperCase();
+    const suffix = (state.view === 'city' && state.drone) ? ' · MODO DRON 3D' : '';
+    return `${city.name.toUpperCase()}${suffix}`;
+  }
+
+  function populateCitySelect() {
+    const citySel = document.getElementById('city-select');
+    if (!citySel) return;
+    if (citySel.options.length === 0) {
+      CITY_LIST.forEach((c, idx) => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        const star = CITY_GEO[c.id]?.isNew ? ' ★' : '';
+        opt.textContent = `${String(idx + 1).padStart(2, '0')} · ${c.name}${star}`;
+        citySel.appendChild(opt);
+      });
+    }
+    citySel.value = state.cityId;
   }
 
   function populateTileSelect() {
@@ -413,6 +436,7 @@ export function mountStudio() {
         todHour: state.todHour,
         weather: state.weather,
         fireworks: state.fireworks,
+        drone: state.drone,
         yawOffset: state.yawOffset,
         pitchOffset: state.pitchOffset,
         orbit: state.orbit,
@@ -420,8 +444,26 @@ export function mountStudio() {
       });
       if (state.view === 'city' || state.view === 'mix') cityWorld.camHalfH = savedHalfH;
       updateThemeChrome(lastCityRender.theme);
+
+      const reelMapIntro = state.view === 'reel' && !!lastCityRender?.reelMeta?.mapIntro;
+      if (mapOverlay && mapCtx && mapCanvas) {
+        const showMap = state.mapOpen || reelMapIntro;
+        mapOverlay.classList.toggle('hidden', !showMap);
+        if (showMap) {
+          renderSpainMap(mapCtx, mapCanvas.width, mapCanvas.height, {
+            time: state.time,
+            activeCityId: reelMapIntro ? lastCityRender.reelMeta.mapActiveCity : state.cityId,
+            hoveredCityId: reelMapIntro ? null : state.hoveredMapCity,
+            revealProgress: reelMapIntro ? lastCityRender.reelMeta.mapProgress : 1.0,
+            subtitle: reelMapIntro
+              ? 'VOXEL STUDIO 5.0 · 10 CIUDADES DE ESPAÑA · 90 PIEZAS'
+              : 'CLIC EN CUALQUIER CIUDAD PARA ENSAMBLAR SU DIORAMA 3×3',
+          });
+        }
+      }
+
       if (cityPlaqueEl) {
-        const hidePlaque = isReelView() && !!lastCityRender?.reelMeta?.endCard;
+        const hidePlaque = state.mapOpen || reelMapIntro || (isReelView() && !!lastCityRender?.reelMeta?.endCard);
         cityPlaqueEl.style.display = hidePlaque ? 'none' : '';
         cityPlaqueEl.textContent = `·  ${getCityPlaqueText()}  ·`;
       }
@@ -432,18 +474,21 @@ export function mountStudio() {
         if (todSlider && document.activeElement !== todSlider) todSlider.value = String((state.todHour % 24).toFixed(1));
       }
       if (cityHud) {
-        if (state.view === 'mix') {
+        const camTag = state.drone ? 'DRON 3D · ' : '';
+        if (state.mapOpen) {
+          cityHud.style.display = 'none';
+        } else if (state.view === 'mix') {
           cityHud.style.display = '';
           const slotDefs = cityWorld.getActiveMixSlots();
           const info = ALL_TILES.find(t => t.key === cityWorld.mixKeys[state.selectedMixSlot]);
-          cityHud.textContent = `MEZCLA ${cityWorld.mixGridSize}×${cityWorld.mixGridSize} · ${slotDefs[state.selectedMixSlot]?.label || ''}: ${info ? info.cityName + ' · ' + info.title : ''} · Arrastra X/Y para rotar e inclinar`;
+          cityHud.textContent = `${camTag}MEZCLA ${cityWorld.mixGridSize}×${cityWorld.mixGridSize} · ${slotDefs[state.selectedMixSlot]?.label || ''}: ${info ? info.cityName + ' · ' + info.title : ''} · Arrastra X/Y`;
         } else if (state.view === 'city') {
           const city = CITY_MAP[state.cityId];
           const tDef = city.tiles.find(t => t.id === state.tileId);
           cityHud.style.display = '';
           cityHud.textContent = tDef
-            ? `${city.name.toUpperCase()} · ${tDef.title} · Clic para volver · Arrastra X/Y`
-            : `${city.name.toUpperCase()} 3×3 · Clic en monumento · Arrastra X/Y para rotar e inclinar`;
+            ? `${camTag}${city.name.toUpperCase()} · ${tDef.title} · Clic para volver · Arrastra X/Y`
+            : `${camTag}${city.name.toUpperCase()} 3×3 · Clic en monumento · Arrastra X/Y · Pulsa D para Dron 3D`;
         } else {
           cityHud.style.display = 'none';
         }
@@ -489,6 +534,25 @@ export function mountStudio() {
     compCtx.imageSmoothingEnabled = false;
     compCtx.fillStyle = '#0e1222';
     compCtx.fillRect(0, 0, 1920, 1080);
+
+    const reelMapIntro = state.view === 'reel' && !!lastCityRender?.reelMeta?.mapIntro;
+    if (state.mapOpen || reelMapIntro) {
+      renderSpainMap(compCtx, 1920, 1080, {
+        time: state.time,
+        activeCityId: reelMapIntro ? lastCityRender.reelMeta.mapActiveCity : state.cityId,
+        hoveredCityId: reelMapIntro ? null : state.hoveredMapCity,
+        revealProgress: reelMapIntro ? lastCityRender.reelMeta.mapProgress : 1.0,
+        subtitle: reelMapIntro
+          ? 'VOXEL STUDIO 5.0 · 10 CIUDADES DE ESPAÑA · 90 PIEZAS MODULARES'
+          : '10 CIUDADES DE ESPAÑA · 90 PIEZAS MODULARES · MODO DRON 3D',
+      });
+      if (recording) {
+        const sec = Math.floor((performance.now() - recStartMs) / 1000);
+        const recBtn = document.getElementById('btn-rec');
+        if (recBtn) recBtn.textContent = `⏹ ${String(sec).padStart(2, '0')}s`;
+      }
+      return;
+    }
 
     const n = slots.length;
     if (n === 1) {
@@ -537,10 +601,10 @@ export function mountStudio() {
         compCtx.textBaseline = 'middle';
         compCtx.fillStyle = '#fff6ce';
         compCtx.font = '700 44px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText(r.endTitle || 'VOXEL STUDIO 4.0 · DONOSTIA + TOLEDO', 960, by + 78);
+        compCtx.fillText(r.endTitle || 'VOXEL STUDIO 5.0 · 10 CITIES OF SPAIN', 960, by + 78);
         compCtx.fillStyle = '#9cc4ff';
         compCtx.font = '600 26px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace';
-        compCtx.fillText(r.endSub || '8 CITIES · 24H TIMELAPSE · MEGA 4×4 · PURE WEBGL2', 960, by + 148);
+        compCtx.fillText(r.endSub || 'SPAIN MAP · DRONE 3D · SANTIAGO + ZARAGOZA · MIT', 960, by + 148);
         compCtx.restore();
       }
     }
@@ -555,7 +619,7 @@ export function mountStudio() {
   function exportPNG() {
     blitComposite();
     const a = document.createElement('a');
-    a.download = `voxel-studio-v4-${state.view}-${state.view === 'mix' ? 'espana' : state.cityId}.png`;
+    a.download = `voxel-studio-v5-${state.mapOpen ? 'mapa-espana' : (state.view === 'mix' ? 'mezcla-espana' : state.cityId)}.png`;
     a.href = compCanvas.toDataURL('image/png');
     a.click();
   }
@@ -635,7 +699,7 @@ export function mountStudio() {
   // Arrastre X (rotar 360°) + arrastre Y (inclinar ángulo pitch libre!) + rueda zoom
   let dragging = false, draggingMoved = false, dragStartX = 0, dragStartY = 0, dragStartYaw = 0, dragStartPitch = 0;
   stage.addEventListener('pointerdown', e => {
-    if (e.target.closest('#bar') || e.target.closest('#mix-panel')) return;
+    if (e.target.closest('#bar') || e.target.closest('#mix-panel') || e.target.closest('#map-overlay')) return;
     dragging = true;
     draggingMoved = false;
     dragStartX = e.clientX;
@@ -674,6 +738,7 @@ export function mountStudio() {
 
     const tileSel = document.getElementById('tile-select');
     if (tileSel) tileSel.style.display = state.view === 'mix' ? 'none' : '';
+    populateCitySelect();
     populateTileSelect();
     if (state.view === 'mix') {
       renderMixMiniGrid();
@@ -688,9 +753,13 @@ export function mountStudio() {
       const labels = {
         madrid: 'Km 0', barcelona: 'Sagrada', sevilla: 'Giralda', bilbao: 'Gugg',
         valencia: 'Hemisfèric', granada: 'Alhambra', sansebastian: 'La Concha', toledo: 'Alcázar',
+        santiago: 'Obradoiro', zaragoza: 'El Pilar',
       };
       singleBtn.textContent = state.view === 'mix' ? 'Centro' : (labels[state.cityId] || 'Centro');
     }
+
+    document.getElementById('btn-map')?.classList.toggle('active', state.mapOpen);
+    document.getElementById('btn-drone')?.classList.toggle('active', state.drone);
 
     const btn24h = document.getElementById('btn-24h');
     if (btn24h) btn24h.classList.toggle('active', state.timelapse || state.todHour !== null);
@@ -721,8 +790,28 @@ export function mountStudio() {
     }
   }
 
+  function selectCityAndAssemble(id) {
+    if (!CITY_MAP[id]) return;
+    state.mapOpen = false;
+    state.cityId = id;
+    state.view = 'city';
+    state.tileId = 'all';
+    state.assemble = 'assembled';
+    state.zoomBias = 1.0;
+    if (cityWorld) {
+      cityWorld.loadCity(id);
+      cityWorld.setAssembleMode('assembled');
+      cityWorld.setFocusTile('all');
+      cityWorld.assembleValue = 0.0;
+    }
+    audio.playSnap(1.1);
+    syncUI();
+    renderFrame();
+  }
+
   document.querySelectorAll('[data-view]').forEach(btn => {
     btn.addEventListener('click', () => {
+      state.mapOpen = false;
       state.view = btn.dataset.view;
       if (isReelView()) state.reelTime = 0;
       if (state.view === 'mix' && cityWorld) {
@@ -738,25 +827,72 @@ export function mountStudio() {
     });
   });
 
-  document.querySelectorAll('[data-city]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.city;
-      if (!CITY_MAP[id]) return;
-      state.cityId = id;
-      state.view = 'city';
-      state.tileId = 'all';
-      state.assemble = 'assembled';
-      state.zoomBias = 1.0;
-      if (cityWorld) {
-        cityWorld.loadCity(id);
-        cityWorld.setAssembleMode('assembled');
-        cityWorld.setFocusTile('all');
-        cityWorld.assembleValue = 0.0;
+  document.getElementById('city-select')?.addEventListener('change', e => {
+    selectCityAndAssemble(e.target.value);
+  });
+
+  document.getElementById('btn-map')?.addEventListener('click', () => {
+    state.mapOpen = !state.mapOpen;
+    if (state.mapOpen && isReelView()) state.view = 'city';
+    audio.playSnap(state.mapOpen ? 1.15 : 0.9);
+    syncUI();
+    renderFrame();
+  });
+
+  document.getElementById('btn-map-close')?.addEventListener('click', () => {
+    state.mapOpen = false;
+    syncUI();
+    renderFrame();
+  });
+
+  document.getElementById('btn-map-mix3')?.addEventListener('click', () => {
+    state.mapOpen = false;
+    state.view = 'mix';
+    cityWorld?.setMixGridSize(3);
+    audio.playSwapSequence();
+    syncUI();
+    renderFrame();
+  });
+
+  document.getElementById('btn-map-mix4')?.addEventListener('click', () => {
+    state.mapOpen = false;
+    state.view = 'mix';
+    cityWorld?.setMixGridSize(4);
+    audio.playSwapSequence();
+    syncUI();
+    renderFrame();
+  });
+
+  if (mapCanvas) {
+    mapCanvas.addEventListener('pointermove', e => {
+      if (!state.mapOpen) return;
+      const r = mapCanvas.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width;
+      const ny = (e.clientY - r.top) / r.height;
+      const hit = hitTestSpainMap(nx, ny, mapCanvas.width, mapCanvas.height);
+      if (hit !== state.hoveredMapCity) {
+        state.hoveredMapCity = hit;
+        mapCanvas.style.cursor = hit ? 'pointer' : 'default';
       }
-      audio.playSnap(1.1);
-      syncUI();
-      renderFrame();
     });
+    mapCanvas.addEventListener('pointerleave', () => { state.hoveredMapCity = null; });
+    mapCanvas.addEventListener('click', e => {
+      if (!state.mapOpen) return;
+      const r = mapCanvas.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width;
+      const ny = (e.clientY - r.top) / r.height;
+      const hit = hitTestSpainMap(nx, ny, mapCanvas.width, mapCanvas.height);
+      if (hit) selectCityAndAssemble(hit);
+    });
+  }
+
+  document.getElementById('btn-drone')?.addEventListener('click', () => {
+    state.drone = !state.drone;
+    state.pitchOffset = 0;
+    if (isReelView()) state.view = 'city';
+    audio.playSnap(state.drone ? 1.25 : 0.85);
+    syncUI();
+    renderFrame();
   });
 
   document.querySelectorAll('[data-assemble]').forEach(btn => {
@@ -936,6 +1072,9 @@ export function mountStudio() {
     else if (e.key === 'ArrowRight') state.yawOffset += Math.PI * 0.25;
     else if (e.key === 'ArrowUp') state.pitchOffset = Math.max(-0.30, state.pitchOffset - 0.08);
     else if (e.key === 'ArrowDown') state.pitchOffset = Math.min(0.42, state.pitchOffset + 0.08);
+    else if (e.key === 'd' || e.key === 'D') { state.drone = !state.drone; state.pitchOffset = 0; syncUI(); renderFrame(); }
+    else if (e.key === 'm' || e.key === 'M') { state.mapOpen = !state.mapOpen; syncUI(); renderFrame(); }
+    else if (e.key === 'Escape' && state.mapOpen) { state.mapOpen = false; syncUI(); renderFrame(); }
   });
 
   // API determinista para capturas nativas 1920×1080 y grabación 60 fps
@@ -996,7 +1135,10 @@ export function mountStudio() {
     },
     setHour(h) { state.todHour = h; state.timelapse = false; syncUI(); renderFrame(); },
     setPitch(offset) { state.pitchOffset = offset; renderFrame(); },
-    setReelTime(sec) { state.view = 'reel'; state.reelTime = sec; state.time = sec; renderFrame(); },
+    setDrone(on) { state.drone = !!on; syncUI(); renderFrame(); },
+    setMapOpen(on) { state.mapOpen = !!on; syncUI(); renderFrame(); },
+    setZoom(bias) { state.zoomBias = Math.max(0.42, Math.min(1.55, bias)); renderFrame(); },
+    setReelTime(sec) { state.mapOpen = false; state.view = 'reel'; state.reelTime = sec; state.time = sec; renderFrame(); },
     setMixReelTime(sec) { state.view = 'mix-reel'; state.reelTime = sec; state.time = sec; renderFrame(); },
     setFireworks(on) { state.fireworks = !!on; syncUI(); renderFrame(); },
     setScene(id) { if (SCENE_MAP[id]) { state.sceneId = id; syncUI(); renderFrame(); } },

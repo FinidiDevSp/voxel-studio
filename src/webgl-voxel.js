@@ -423,13 +423,18 @@ export class VoxelMeshBuilder {
   }
 
   /**
-   * Banco de parque / plaza madrileño.
+   * Banco urbano (admite eje 'x'/'y' o ángulo rotZ en radianes + color opcional).
    */
-  bench(x, y, z, axis = 'x') {
+  bench(x, y, z, axisOrRot = 'x', woodRGB = [148, 96, 56]) {
     const g = this.nextGroup();
-    const wood = [148, 96, 56];
+    const wood = woodRGB;
     const iron = [48, 52, 60];
-    if (axis === 'x') {
+    if (typeof axisOrRot === 'number') {
+      this.box(x - 0.38, y - 0.13, z + 0.12, x + 0.38, y + 0.13, z + 0.20, wood, { mat: MAT_STONE, rotZ: axisOrRot, group: g });
+      this.box(x - 0.38, y - 0.14, z + 0.20, x + 0.38, y - 0.06, z + 0.38, wood, { mat: MAT_STONE, rotZ: axisOrRot, group: g });
+      return;
+    }
+    if (axisOrRot === 'x') {
       this.box(x - 0.42, y - 0.14, z + 0.14, x + 0.42, y + 0.14, z + 0.22, wood, { mat: MAT_STONE, group: g });
       this.box(x - 0.42, y - 0.14, z + 0.22, x + 0.42, y - 0.07, z + 0.42, wood, { mat: MAT_STONE, group: g });
       this.box(x - 0.36, y - 0.13, z, x - 0.28, y + 0.13, z + 0.14, iron, { mat: MAT_METAL, group: g });
@@ -539,18 +544,20 @@ export class VoxelMeshBuilder {
       }
     };
 
-    if (type === 'bus' || type === 'bcn-bus' || type === 'sev-bus' || type === 'val-bus' || type === 'grx-bus' || type === 'dbus' || type === 'tol-bus' || type === 'tram') {
+    if (type === 'bus' || type === 'bcn-bus' || type === 'sev-bus' || type === 'val-bus' || type === 'grx-bus' || type === 'dbus' || type === 'tol-bus' || type === 'zaz-bus' || type === 'scq-bus' || type === 'tram') {
       const busCol = type === 'bcn-bus' ? [204, 44, 48]
         : type === 'sev-bus' ? [232, 118, 38]
         : type === 'val-bus' ? [196, 36, 46]
         : type === 'grx-bus' ? [216, 46, 52]
         : type === 'dbus' ? [42, 148, 122]
         : type === 'tol-bus' ? [184, 52, 48]
+        : type === 'zaz-bus' ? [208, 42, 44]
+        : type === 'scq-bus' ? [46, 116, 198]
         : type === 'tram' ? [56, 152, 92]
         : [42, 118, 212];
       const halfLen = type === 'tram' ? 1.18 : 0.88;
       localBox(-halfLen, -0.34, 0.08, halfLen, 0.34, 0.64, busCol, MAT_ACTOR);
-      if (type === 'val-bus' || type === 'grx-bus' || type === 'dbus' || type === 'tol-bus') {
+      if (type === 'val-bus' || type === 'grx-bus' || type === 'dbus' || type === 'tol-bus' || type === 'zaz-bus' || type === 'scq-bus') {
         const stripeCol = type === 'dbus' ? [46, 108, 194] : type === 'tol-bus' ? [238, 194, 72] : [244, 242, 238];
         localBox(-halfLen + 0.02, -0.352, 0.22, halfLen - 0.02, 0.352, 0.31, stripeCol, MAT_ACTOR);
       }
@@ -757,6 +764,78 @@ export class VoxelMeshBuilder {
     this.box(x - 0.08, y - 0.08, z + 0.06 + bob, x + 0.08, y + 0.08, z + 0.42 + bob, [36, 42, 54], { mat: MAT_ACTOR, rotZ: yaw, group: g });
     this.box(x - 0.07, y - 0.07, z + 0.42 + bob, x + 0.07, y + 0.07, z + 0.55 + bob, [238, 198, 166], { mat: MAT_ACTOR, group: g });
     this.boatWake(x, y, z + 0.01, yaw, time, 0.85);
+  }
+
+  /**
+   * Peregrino del Camino de Santiago animado (mochila, sombrero de ala ancha y bordón).
+   */
+  pilgrim(x, y, z, yaw, phase, coatRGB = [62, 134, 188], weather = 'clear') {
+    this.pedestrian(x, y, z, yaw, phase, coatRGB, [76, 68, 56], [84, 62, 44], weather);
+    const g = this.nextGroup();
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const bob = Math.abs(Math.sin(phase)) * 0.04;
+    // Mochila de peregrino a la espalda
+    const bx = x - cos * 0.14, by = y - sin * 0.14;
+    this.box(bx - 0.09, by - 0.09, z + 0.24 + bob, bx + 0.09, by + 0.09, z + 0.52 + bob, [212, 92, 48], { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    // Bordón (bastón largo) en la mano derecha
+    const sx = x + cos * 0.08 + sin * 0.15, sy = y + sin * 0.08 - cos * 0.15;
+    this.box(sx - 0.02, sy - 0.02, z + 0.02, sx + 0.02, sy + 0.02, z + 0.78 + bob, [146, 102, 58], { mat: MAT_STONE, group: g });
+    // Sombrero de peregrino si no lleva paraguas ni gorro de nieve
+    if (weather === 'clear') {
+      this.box(x - 0.14, y - 0.14, z + 0.63 + bob, x + 0.14, y + 0.14, z + 0.68 + bob, [122, 92, 64], { mat: MAT_ACTOR, rotZ: yaw, group: g });
+    }
+  }
+
+  /**
+   * Columnata micro-arquitectónica con columnas esbeltas y cornisa superior.
+   */
+  colonnade(x0, y0, x1, y1, z0, z1, count, rgb, opts = {}) {
+    const g = opts.group ?? this.nextGroup();
+    const colW = opts.colW ?? 0.14;
+    const mat = opts.mat ?? MAT_STONE;
+    for (let i = 0; i < count; i++) {
+      const u = count <= 1 ? 0.5 : i / (count - 1);
+      const cx = x0 + (x1 - x0) * u;
+      const cy = y0 + (y1 - y0) * u;
+      this.box(cx - colW * 0.5, cy - colW * 0.5, z0, cx + colW * 0.5, cy + colW * 0.5, z1 - 0.18, rgb, { mat, group: g });
+    }
+    const minX = Math.min(x0, x1) - colW * 0.7, maxX = Math.max(x0, x1) + colW * 0.7;
+    const minY = Math.min(y0, y1) - colW * 0.7, maxY = Math.max(y0, y1) + colW * 0.7;
+    this.box(minX, minY, z1 - 0.18, maxX, maxY, z1, rgb, { mat, group: g });
+  }
+
+  /**
+   * Escalinata monumental escalonada (Obradoiro, plazas, templos).
+   */
+  staircase(x0, y0, x1, y1, z0, z1, steps, dir = '+y', rgb = [226, 218, 202], opts = {}) {
+    const g = opts.group ?? this.nextGroup();
+    for (let i = 0; i < steps; i++) {
+      const u0 = i / steps;
+      const u1 = (i + 1) / steps;
+      const zt = z0 + (z1 - z0) * u1;
+      if (dir === '+y') {
+        this.box(x0, y0 + (y1 - y0) * u0, z0, x1, y1, zt, rgb, { mat: MAT_STONE, group: g });
+      } else if (dir === '-y') {
+        this.box(x0, y0, z0, x1, y1 - (y1 - y0) * u0, zt, rgb, { mat: MAT_STONE, group: g });
+      } else if (dir === '+x') {
+        this.box(x0 + (x1 - x0) * u0, y0, z0, x1, y1, zt, rgb, { mat: MAT_STONE, group: g });
+      } else {
+        this.box(x0, y0, z0, x1 - (x1 - x0) * u0, y1, zt, rgb, { mat: MAT_STONE, group: g });
+      }
+    }
+  }
+
+  /**
+   * Puesto de mercado pixel art para micro-detalle en plazas.
+   */
+  marketStall(x, y, z, canopyRGB = [224, 68, 58]) {
+    const g = this.nextGroup();
+    this.box(x - 0.45, y - 0.32, z, x + 0.45, y + 0.32, z + 0.36, [172, 128, 78], { mat: MAT_STONE, group: g });
+    this.box(x - 0.42, y - 0.28, z + 0.36, x - 0.36, y - 0.22, z + 0.92, [92, 96, 106], { mat: MAT_METAL, group: g });
+    this.box(x + 0.36, y - 0.28, z + 0.36, x + 0.42, y - 0.22, z + 0.92, [92, 96, 106], { mat: MAT_METAL, group: g });
+    this.box(x - 0.42, y + 0.22, z + 0.36, x - 0.36, y + 0.28, z + 0.92, [92, 96, 106], { mat: MAT_METAL, group: g });
+    this.box(x + 0.36, y + 0.22, z + 0.36, x + 0.42, y + 0.28, z + 0.92, [92, 96, 106], { mat: MAT_METAL, group: g });
+    this.box(x - 0.52, y - 0.38, z + 0.88, x + 0.52, y + 0.38, z + 1.02, canopyRGB, { mat: MAT_ACTOR, group: g });
   }
 
   /**
@@ -1600,6 +1679,18 @@ function mat4Ortho(l, r, b, t, n, f) {
   return m;
 }
 
+function mat4Perspective(fovRad, aspect, near, far) {
+  const f = 1.0 / Math.tan(fovRad * 0.5);
+  const nf = 1.0 / (near - far);
+  const m = new Float32Array(16);
+  m[0] = f / aspect;
+  m[5] = f;
+  m[10] = (far + near) * nf;
+  m[11] = -1;
+  m[14] = 2 * far * near * nf;
+  return m;
+}
+
 function mat4LookAt(eye, target, up) {
   let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
   let zl = Math.hypot(zx, zy, zz) || 1;
@@ -1838,6 +1929,7 @@ export class WebGLVoxelEngine {
 
   /**
    * Intersección exacta entre un clic de pantalla (ndcX, ndcY en [-1, 1]) y el plano horizontal z = zPlane.
+   * Soporta tanto cámara isométrica ortográfica como cámara perspectiva (Modo Dron).
    */
   pickGround(ndcX, ndcY, camera, zPlane = 0.6) {
     const aspect = this.w / this.h;
@@ -1847,19 +1939,29 @@ export class WebGLVoxelEngine {
     const pitch = camera.pitch ?? 0.60;
     const target = camera.target || [0, 0, 1.0];
     const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
-    // Vector hacia cámara (Z_cam)
     const zx = Math.sin(yaw) * cosP, zy = Math.cos(yaw) * cosP, zz = sinP;
-    // Right = normalize(up × Z_cam) con up=(0,0,1)
     let rx = -zy, ry = zx;
     const rLen = Math.hypot(rx, ry) || 1;
     rx /= rLen; ry /= rLen;
-    // Up_cam = Z_cam × Right
     const ux = -zz * ry, uy = zz * rx, uz = zx * ry - zy * rx;
-    // Punto en el plano de la cámara (target + offset ortográfico)
+
+    if (camera.perspective) {
+      const fovRad = camera.fov ?? (42 * Math.PI / 180);
+      const dist = camera.dist ?? Math.max(12.0, halfH * 1.95);
+      const ex = target[0] + zx * dist, ey = target[1] + zy * dist, ez = target[2] + zz * dist;
+      const tanH = Math.tan(fovRad * 0.5);
+      const tanW = tanH * aspect;
+      const dx = -zx + rx * (ndcX * tanW) + ux * (ndcY * tanH);
+      const dy = -zy + ry * (ndcX * tanW) + uy * (ndcY * tanH);
+      const dz = -zz + uz * (ndcY * tanH);
+      if (Math.abs(dz) < 1e-4) return [target[0], target[1]];
+      const t = (zPlane - ez) / dz;
+      return [ex + dx * t, ey + dy * t];
+    }
+
     const ox = target[0] + rx * (ndcX * halfW) + ux * (ndcY * halfH);
     const oy = target[1] + ry * (ndcX * halfW) + uy * (ndcY * halfH);
     const oz = target[2] + uz * (ndcY * halfH);
-    // Rayo ortográfico en dirección camForward = (-zx, -zy, -zz)
     const t = (zPlane - oz) / (-zz);
     return [ox - zx * t, oy - zy * t];
   }
@@ -1873,17 +1975,21 @@ export class WebGLVoxelEngine {
     const halfH = camera.orthoHalfH ?? 14.0;
     const halfW = halfH * aspect;
 
-    // Cámara isométrica ortográfica giratoria 360° con pan + zoom suaves
+    // Cámara isométrica ortográfica o Cámara Perspectiva 3D real (Modo Dron)
     const yaw = camera.yaw ?? Math.PI * 0.25;
-    const pitch = camera.pitch ?? 0.615; // ~35.26° isométrico clásico
+    const pitch = camera.pitch ?? 0.615;
     const target = camera.target || [0, 0, 1.0];
-    const dist = 62.0;
+    const isPersp = !!camera.perspective;
+    const fovRad = camera.fov ?? (42 * Math.PI / 180);
+    const dist = isPersp ? (camera.dist ?? Math.max(12.0, halfH * 1.95)) : 62.0;
     const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
     const camDir = [Math.sin(yaw) * cosP, Math.cos(yaw) * cosP, sinP];
     const eye = [target[0] + camDir[0] * dist, target[1] + camDir[1] * dist, target[2] + camDir[2] * dist];
     const camForward = [-camDir[0], -camDir[1], -camDir[2]];
 
-    const proj = mat4Ortho(-halfW, halfW, -halfH, halfH, 1.0, 140.0);
+    const proj = isPersp
+      ? mat4Perspective(fovRad, aspect, 0.8, 190.0)
+      : mat4Ortho(-halfW, halfW, -halfH, halfH, 1.0, 140.0);
     const view = mat4LookAt(eye, target, [0, 0, 1]);
     const vp = mat4Mul(proj, view);
 
